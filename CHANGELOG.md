@@ -48,8 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Materials are named by the game's own RIM path.** A material is called
-  `Envrnmts\\Battle\\Cliff04.RIM` — the full logical path, extension and
-  case kept, `graphics\\` stripped — instead of
+  `Envrnmts\Battle\Cliff04.RIM` — the full logical path, extension and
+  case kept, `graphics\` stripped — instead of
   `<level>_envrnmts_battle_cliff04`. The path is also stored in a new
   `RIM_PATH` property (the one BlendAvP writes), next to `avp_tex_path`.
   Names longer than Blender's 63 bytes keep their tail.
