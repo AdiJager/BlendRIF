@@ -10,15 +10,18 @@ Blender scene. Materials are set up for Eevee by default.
 
 ## Features
 
-- **Geometry** — static meshes with UVs, per-shape materials, and
-  correct pivots.
+- **Geometry** — static meshes with UVs, per-shape materials, correct
+  pivots, and the level's own scale (`ENVSDSCL`) applied as the game does.
 - **Textures** — loaded from the game's archives, with palette
-  tinting for untextured polygons.
+  tinting for untextured polygons. Materials are named by the texture's
+  game-side RIM path (`Common\Lights.RIM`), so importing a level again
+  reuses them instead of creating duplicates.
 - **Lighting** — point and spot lights placed per level.
 - **Level animations** — doors, lifts, moving platforms, rotating
   fans.
-- **Character animations** — rigged armatures with per-sequence NLA
-  tracks.
+- **Character animations** — one mesh per bone, parented into the
+  skeleton hierarchy, with per-sequence NLA tracks. There is no armature,
+  so a character cannot be posed in Pose Mode.
 - **Level data** — spawn points, camera origins, AI paths, waypoints,
   sound emitters, and other markers.
 - **Morph targets** — optional (off by default) import of the alternate
@@ -94,7 +97,8 @@ afterwards.
 
 **Geometry**
 - **Scale World** — global scale for the imported scene. The default
-  `0.001` gives a near-real-world size.
+  `0.001` gives a near-real-world size. A level's own scale (`ENVSDSCL`)
+  multiplies it, as the game does.
 - **Pivot Mode** — whether to recenter object pivots. `Rotated only`
   recenters just the rotated ones; `None` keeps them as stored;
   `All` recenters everything (debug).
@@ -126,10 +130,14 @@ afterwards.
 
 Textures are resolved by the path stored in the RIF, so two textures
 that share a file name (the game reuses `lights.rim` and friends across
-levels) stay distinct; materials are named after that path
-(`Stat101_Common_Lights`) and record it in `avp_tex_path`. The import
-summary reports how many references resolved by path, by a unique file
-name, ambiguously, or not at all.
+levels) stay distinct. A material is named after the texture's logical
+RIM path — `Common\Lights.RIM` — and records it in `RIM_PATH` (the
+property BlendAvP writes) and in `avp_tex_path`. Before creating a
+material the importer looks for one already bound to the same texture, so
+importing a level twice, or into a `.blend` that already holds BlendAvP's
+texture library, adds no duplicates. The import summary reports how many
+references resolved by path, by a unique file name, ambiguously, or not at
+all.
 
 **Data** — one toggle per data type: attachment points, placed-
 object hierarchy, dynamic spawn points, sound emitters, player
@@ -186,10 +194,10 @@ moving objects, textures loaded from the game's FFL archives
     Preset: Default
     Import
 
-Result: an armature with the full bone hierarchy, meshes bound to
-it, and NLA tracks per animation sequence. The default sequence is
-unmuted on every bone; other sequences can be previewed via the NLA
-editor.
+Result: the skeleton as a parented mesh per bone, with NLA tracks per
+animation sequence (the bones are objects, not an armature). The default
+sequence is unmuted on every bone; other sequences can be previewed via
+the NLA editor.
 
 ![Character import with per-sequence NLA tracks](docs/rif_charanim.png)
 
@@ -201,10 +209,12 @@ editor.
 - **Character animations are baked.** The NLA tracks are independent
   of a source action; editing them by hand is possible but not
   supported.
+- **No armature.** A character's bones are mesh objects in a parented
+  hierarchy, not an armature: there is no Pose Mode and no rig to retarget.
 - **Not imported:** fragment systems, animated UVs, module
   streaming, vertex tint, morph targets, and sprites.
-- **Tested on Blender 4.2 – 5.2.** Older versions may work but are
-  untested.
+- **Tested on Blender 5.3.** The add-on targets 4.2 or newer; older
+  versions are untested.
 
 ---
 
