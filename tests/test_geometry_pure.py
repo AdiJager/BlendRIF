@@ -76,6 +76,61 @@ class TestPolyUvIndex(unittest.TestCase):
 
 
 @unittest.skipUnless(_HAS_BPY, "geometry.py requires bpy (run inside Blender)")
+class TestExtractPolygons(unittest.TestCase):
+    """The 36-byte polygon record: three or four corners and a -1 terminator."""
+
+    def setUp(self):
+        from avp_rif_importer.geometry import extract_polygons
+        self.parse = extract_polygons
+
+    @staticmethod
+    def record(colour=0, slots=(0, 1, 2, -1, -1), engine_type=5):
+        import struct
+        return struct.pack("<iiIIiiiii", engine_type, 0, 0, colour, *slots)
+
+    def test_triangle(self):
+        polys = self.parse(self.record(slots=(0, 1, 2, -1, -1)))
+        self.assertEqual(len(polys), 1)
+        self.assertEqual(polys[0]["num_verts"], 3)
+        self.assertEqual(polys[0]["verts"], [0, 1, 2])
+
+    def test_quad(self):
+        polys = self.parse(self.record(slots=(0, 1, 2, 3, -1)))
+        self.assertEqual(len(polys), 1)
+        self.assertEqual(polys[0]["num_verts"], 4)
+
+    def test_fifth_corner_is_refused(self):
+        self.assertEqual(self.parse(self.record(slots=(0, 1, 2, 3, 4))), [])
+
+    def test_missing_terminator_is_refused(self):
+        self.assertEqual(self.parse(self.record(slots=(0, 1, 2, 3, 0))), [])
+
+    def test_negative_corner_other_than_terminator_is_refused(self):
+        self.assertEqual(self.parse(self.record(slots=(0, 1, -5, -1, -1))), [])
+
+    def test_two_corner_polygon_is_refused(self):
+        self.assertEqual(self.parse(self.record(slots=(0, 1, -1, -1, -1))), [])
+
+    def test_records_are_thirty_six_bytes(self):
+        # The second record starts at byte 36. Reading it with the old 32-byte
+        # stride would shift every field that follows.
+        data = self.record(colour=0x7FFF, slots=(0, 1, 2, -1, -1))
+        data += self.record(colour=0x1234, slots=(4, 5, 6, 7, -1))
+        polys = self.parse(data)
+        self.assertEqual(len(polys), 2)
+        self.assertEqual(polys[0]["poly_colour"], 0x7FFF)
+        self.assertEqual(polys[1]["poly_colour"], 0x1234)
+        self.assertEqual(polys[1]["verts"], [4, 5, 6, 7])
+
+    def test_untextured_sentinel_record_parses(self):
+        # 0x7FFF (bitmap 0xFFF plus the 0x7000 nibble) marks an untextured
+        # polygon in the retail levels; it is a valid record, not damage.
+        polys = self.parse(self.record(colour=0x7FFF, engine_type=2))
+        self.assertEqual(len(polys), 1)
+        self.assertEqual(polys[0]["engine_type"], 2)
+
+
+@unittest.skipUnless(_HAS_BPY, "geometry.py requires bpy (run inside Blender)")
 class TestIdentityQuat(unittest.TestCase):
     def setUp(self):
         from avp_rif_importer.geometry import is_identity_quat

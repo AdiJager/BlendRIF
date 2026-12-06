@@ -21,6 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   out-of-range value is ignored with a warning instead of failing the
   import.
 
+- **Damaged polygon records are named, not drawn.** A polygon is a 36-byte
+  record: four header words, three or four corner slots and a `-1`
+  terminator. The importer used to read only the first 32 bytes and accept
+  any four non-negative numbers, so a shifted or damaged record silently
+  became a distorted face. A record that does not hold a 3- or 4-corner
+  polygon with a terminator is now logged with its index and skipped. All
+  914,184 polygons of the 63 shipped levels are valid, and the texture and
+  UV reading is unchanged: the game's own masks (`0xFFF` for the bitmap,
+  the `0xF000` UV extension) are kept as they were.
+
 ## [1.3.2] - 2026-10-26
 
 ### Fixed

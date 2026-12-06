@@ -36,7 +36,11 @@ from .textures import resolve_texture, material_name
 
 # Precompiled struct parsers - 20-30% faster than unpack_from per call.
 _STRUCT_VERT = struct.Struct("<iii")
-_STRUCT_POLY = struct.Struct("<iiIIiiii")
+# One polygon record is 36 bytes (SHPCHUNK.HPP:540): four header words and
+# five corner slots. A polygon has three or four corners, and the slot after
+# the last corner holds -1 (CHNKTYPE.HPP:135-147 keeps four corner indices in
+# memory, so a fifth corner is never valid).
+_STRUCT_POLY = struct.Struct("<iiIIiiiii")
 _STRUCT_UV_F = struct.Struct("<ff")
 _STRUCT_UV_I = struct.Struct("<hh")
 _STRUCT_I    = struct.Struct("<i")
@@ -56,20 +60,47 @@ def extract_vertices(data: bytes):
     return list(_STRUCT_VERT.iter_unpack(data[:n * _STRUCT_VERT.size]))
 
 
+def _polygon_corners(slots) -> list | None:
+    """Return the corner indices of one polygon record, or None if malformed.
+
+    A valid record has three or four non-negative corners and a -1 terminator
+    in the slot after them. Anything else is a shifted or damaged record: the
+    caller names it instead of turning it into a distorted face.
+    """
+    verts = []
+    for v in slots:
+        if v == -1:
+            break
+        if v < 0:
+            return None
+        verts.append(v)
+    if len(verts) not in (3, 4):
+        return None
+    if slots[len(verts)] != -1:
+        return None
+    return verts
+
+
 def extract_polygons(data: bytes):
-    """Parse a SHPPOLYS payload into a list of polygon dictionaries."""
+    """Parse a SHPPOLYS payload into a list of polygon dictionaries.
+
+    Records are 36 bytes; a record that does not hold a 3- or 4-corner
+    polygon with a -1 terminator is logged with its index and skipped, so a
+    damaged shape cannot silently deform the mesh (retail levels hold none -
+    see the polygon census in the project notes).
+    """
     out = []
     n = len(data) // POLY_SIZE
     unpack = _STRUCT_POLY.unpack_from
     for i in range(n):
         base = i * POLY_SIZE
-        engine_type, normal_index, poly_flags, poly_colour, v0, v1, v2, v3 = \
-            unpack(data, base)
-        verts = []
-        for v in (v0, v1, v2, v3):
-            if v < 0:
-                break
-            verts.append(v)
+        (engine_type, normal_index, poly_flags, poly_colour,
+         v0, v1, v2, v3, v4) = unpack(data, base)
+        verts = _polygon_corners((v0, v1, v2, v3, v4))
+        if verts is None:
+            log.warning(f"SHPOLYS: polygon {i}: expected 3-4 corners and a -1 "
+                        f"terminator, got {(v0, v1, v2, v3, v4)}; skipped")
+            continue
         out.append({
             "num_verts": len(verts), "verts": verts,
             "engine_type": engine_type, "normal_index": normal_index,
