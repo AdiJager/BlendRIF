@@ -1,3 +1,32 @@
-﻿ffl_extractor/__pycache__
-parsers/__pycache__
-tests/__pycache__
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Blender backups and temp files
+*.blend[0-9]*
+
+# Distribution archives (scripts/build_zip.py writes to ../builds/)
+*.zip
+
+# Diagnostic dumps written by the tools/ scripts
+dump_*.txt
+
+# Local logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
