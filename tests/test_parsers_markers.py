@@ -54,8 +54,9 @@ def _make_soundob2(pos=(0, 0, 0), inner=0, outer=0, max_vol=0, pitch=0,
                        probability)
     # Now at offset 36; strz starts at 40 -> 4 bytes padding.
     out += b"\x00" * 4
+    # The two names are back to back, with no alignment between them
+    # (SNDCHUNK.CPP:64-71).
     out += cstr(snd)
-    out = pad4(out)
     out += cstr(wav)
     return out
 
@@ -169,6 +170,25 @@ class TestParseSoundOb2(unittest.TestCase):
 
     def test_too_short_returns_none(self):
         self.assertIsNone(parse_soundob2(b"\x00" * 20))
+
+    def test_names_are_not_aligned(self):
+        # A sound name whose length is not a multiple of four: the wave name
+        # follows its NUL immediately (SNDCHUNK.CPP:64-71). Padding here
+        # (which the old reader skipped) would eat the start of the wave name.
+        s = parse_soundob2(_make_soundob2(snd="sound", wav="s.wav"))
+        self.assertEqual(s.snd_name, "sound")
+        self.assertEqual(s.wav_name, "s.wav")
+
+    def test_wave_name_may_be_empty(self):
+        s = parse_soundob2(_make_soundob2(snd="only", wav=""))
+        self.assertEqual(s.snd_name, "only")
+        self.assertEqual(s.wav_name, "")
+
+    def test_unterminated_sound_name_returns_none(self):
+        payload = (struct.pack("<iii", 0, 0, 0) +
+                   struct.pack("<iiiiii", 0, 0, 0, 0, 0, 0) +
+                   b"\x00" * 4 + b"snd")
+        self.assertIsNone(parse_soundob2(payload))
 
 
 class TestParseAvpStart(unittest.TestCase):

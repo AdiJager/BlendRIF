@@ -21,6 +21,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   out-of-range value is ignored with a warning instead of failing the
   import.
 
+- **Sound wave names are read again.** A `SOUNDOB2` stores its sound name
+  and its wave name back to back, with no padding between them
+  (`SNDCHUNK.CPP:64-71`). The importer skipped to a 4-byte boundary between
+  the two, so most wave names came out wrong or empty (1,514 of 2,062 in the
+  shipped levels). Both names are now read straight after each NUL, and an
+  unterminated name is reported instead of read past the end.
+
+- **Bitmap lists follow the game's header.** The entry count is the low 16
+  bits of the list's first word; the high 16 bits are the chunk version,
+  which the importer used to treat as part of the count. It is ignored now
+  (the game keeps it on the chunk, not on the entries). An entry index
+  outside 0..32767 or a name without a terminator is named and skipped
+  instead of shifting the rest of the list.
+
 - **Damaged polygon records are named, not drawn.** A polygon is a 36-byte
   record: four header words, three or four corner slots and a `-1`
   terminator. The importer used to read only the first 32 bytes and accept

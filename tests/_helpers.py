@@ -40,17 +40,19 @@ def make_chunk_raw(cid_bytes: bytes, payload: bytes) -> bytes:
     return cid_bytes + struct.pack("<i", total) + payload
 
 
-def make_bmplstst(entries) -> bytes:
+def make_bmplstst(entries, version: int = 0) -> bytes:
     """Build a BMPLSTST payload.
 
     entries: list of (index, flags, d1, raw_name).
+    version: chunk version, stored in the high 16 bits of the header
+             (BMPNAMES.CPP:124-128); 0 in every retail file.
       - index: uint32
       - flags: uint32
       - d1:    uint32, version = d1 & 0xFFFFF, enum_id = (d1 >> 20) & 0xFFF
       - raw_name: game path string (backslashes or forward slashes)
     """
     out = bytearray()
-    out += struct.pack("<I", len(entries))
+    out += struct.pack("<I", ((version & 0xFFFF) << 16) | (len(entries) & 0xFFFF))
     for idx, flags, d1, name in entries:
         out += struct.pack("<III", flags, idx, d1)
         out += b'\x00' * 8          # reserved

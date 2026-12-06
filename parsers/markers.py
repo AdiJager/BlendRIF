@@ -223,10 +223,23 @@ def parse_soundob2(data: bytes) -> SoundOb2 | None:
         pitch = r.i32()
         flags = r.i32()
         probability = r.i32()
-        r.seek(SOUNDOB_OFF_NAMES)
-        snd_name = r.strz()
-        r.align4()
-        wav_name = r.strz() if r.remaining() > 0 else ""
+        # The two names are stored back to back with no alignment between
+        # them (SNDCHUNK.CPP:64-71); the warning is the only signal left when
+        # the payload has no terminator.
+        start = SOUNDOB_OFF_NAMES
+        end = data.find(b"\0", start)
+        if end < 0:
+            log.warning("parse_soundob2: unterminated sound name")
+            return None
+        snd_name = data[start:end].decode("latin-1")
+        wav_name = ""
+        start = end + 1
+        if start < len(data):
+            end = data.find(b"\0", start)
+            if end < 0:
+                log.warning("parse_soundob2: unterminated wave name")
+            else:
+                wav_name = data[start:end].decode("latin-1")
         return SoundOb2(position=pos_, inner=inner, outer=outer,
                         max_volume=max_vol, pitch=pitch, flags=flags,
                         probability=probability, snd_name=snd_name,

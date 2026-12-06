@@ -65,26 +65,44 @@ def parse_bitmap_list(data: bytes) -> dict[int, BitmapEntry]:
     if data is None or len(data) < BMP_HEADER_SIZE:
         return result
     try:
-        count = struct.unpack_from("<I", data, 0)[0]
+        header = struct.unpack_from("<I", data, 0)[0]
+        # The low 16 bits are the entry count; the high 16 bits hold the chunk
+        # version, which the engine keeps on the chunk and not on the entries
+        # (BMPNAMES.CPP:124-128, 162-165).
+        count = header & 0xFFFF
+        chunk_version = header >> 16
+        if chunk_version:
+            log.debug(f"parse_bitmap_list: chunk version {chunk_version}")
         pos = BMP_HEADER_SIZE
         for _ in range(count):
             if pos + BMP_RECORD_SIZE > len(data):
+                log.warning("parse_bitmap_list: entry count exceeds payload")
                 break
             flags = struct.unpack_from("<I", data, pos)[0]
-            index = struct.unpack_from("<I", data, pos + 4)[0]
+            index = struct.unpack_from("<i", data, pos + 4)[0]
             d1 = struct.unpack_from("<I", data, pos + 8)[0]
+            end = data.find(b"\0", pos + BMP_RECORD_SIZE)
+            if end < 0:
+                log.warning("parse_bitmap_list: name has no terminator")
+                break
+            raw_name = data[pos + BMP_RECORD_SIZE:end].decode("latin-1")
+            pos = end + 1
+            # Names are padded so the next record starts on a 4-byte boundary;
+            # the NUL counts toward the padding (BMPNAMES.CPP:148).
+            while pos % 4 != 0:
+                pos += 1
+            if not 0 <= index <= 32767:
+                log.warning(f"parse_bitmap_list: entry index {index} is "
+                            f"outside 0..32767; skipped")
+                continue
             version_num = d1 & 0x000fffff
             enum_id = (d1 >> 20) & 0xfff
-            raw_name, pos = read_cstr(data, pos + BMP_RECORD_SIZE)
             base = os.path.splitext(
                 os.path.basename(raw_name.replace('\\', '/')))[0]
             result[index] = BitmapEntry(name=base, flags=flags,
                                         raw_name=raw_name,
                                         version=version_num, enum_id=enum_id)
-            # Each BMPLSTST record is 4-byte aligned.
-            while pos % 4 != 0:
-                pos += 1
-    except (struct.error, IndexError) as e:
+    except (struct.error, IndexError, UnicodeDecodeError) as e:
         log.warning(f"parse_bitmap_list: {type(e).__name__}: {e}")
     return result
 

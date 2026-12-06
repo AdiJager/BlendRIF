@@ -52,6 +52,28 @@ class TestParseBitmapList(unittest.TestCase):
         self.assertEqual(parse_bitmap_list(b""), {})
         self.assertEqual(parse_bitmap_list(b"\x00\x00"), {})
 
+    def test_chunk_version_in_high_word_does_not_change_count(self):
+        # The high 16 bits are the chunk version, not part of the count
+        # (BMPNAMES.CPP:124-128).
+        payload = make_bmplstst([(0, 0, 0, "a.png"), (1, 0, 0, "b.png")],
+                                version=7)
+        self.assertEqual(set(parse_bitmap_list(payload).keys()), {0, 1})
+
+    def test_negative_index_is_skipped(self):
+        payload = (struct.pack("<I", 1) + struct.pack("<I", 0) +
+                   struct.pack("<I", 0xFFFFFFFF) + struct.pack("<I", 0) +
+                   b"\x00" * 8 + cstr("a.png"))
+        self.assertEqual(parse_bitmap_list(pad4(payload)), {})
+
+    def test_unterminated_name_stops_parsing(self):
+        payload = (struct.pack("<I", 1) + struct.pack("<III", 0, 0, 0) +
+                   b"\x00" * 8 + b"abc")
+        self.assertEqual(parse_bitmap_list(payload), {})
+
+    def test_count_beyond_payload_stops(self):
+        payload = struct.pack("<I", 5) + b"\x00" * 16
+        self.assertEqual(parse_bitmap_list(payload), {})
+
 
 class TestParseImageDescriptor(unittest.TestCase):
     def test_basic(self):
