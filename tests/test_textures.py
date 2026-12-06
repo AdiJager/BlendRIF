@@ -19,7 +19,7 @@ import unittest
 from avp_rif_importer.textures import (
     TextureStats, TextureResolution,
     build_texture_index, normalize_path, resolve_texture,
-    material_name, disambiguate_name, GENERIC_DIRS,
+    material_name, logical_rim_name, disambiguate_name, GENERIC_DIRS,
 )
 
 # Relative layout of the fake extracted texture tree.
@@ -164,46 +164,45 @@ class TestBuildIndex(_TreeMixin, unittest.TestCase):
 
 
 class TestMaterialNaming(unittest.TestCase):
-    """Material names come from the texture path and stay unique."""
+    """Material names are the game-side RIM paths, as in BlendAvP."""
 
-    def test_name_from_path(self):
+    def test_logical_name_from_extracted_path(self):
+        self.assertEqual(logical_rim_name("graphics/common/lights.rim.png"),
+                         "common\\lights.rim")
         self.assertEqual(
-            material_name("Stat101", "graphics/common/lights.rim.png"),
-            "Stat101_common_lights")
-        self.assertEqual(
-            material_name("Derelict",
-                          "graphics/envrnmts/towers03/lights.rim.png"),
-            "Derelict_envrnmts_towers03_lights")
+            logical_rim_name("graphics\\Envrnmts\\Battle\\Cliff04.RIM.png"),
+            "Envrnmts\\Battle\\Cliff04.RIM")
+
+    def test_logical_name_from_bmpnames_entry(self):
+        # A BMPNAMES name already is the logical path: no prefix, no .png.
+        self.assertEqual(logical_rim_name("Envrnmts\\Als-dm\\girdgrid.RIM"),
+                         "Envrnmts\\Als-dm\\girdgrid.RIM")
+
+    def test_material_name_is_the_logical_path(self):
+        self.assertEqual(material_name("Envrnmts\\Battle\\Cliff04.RIM"),
+                         "Envrnmts\\Battle\\Cliff04.RIM")
 
     def test_different_paths_different_names(self):
-        a = material_name("Stat101", "graphics/common/lights.rim.png")
-        b = material_name("Stat101", "graphics/envrnmts/towers03/lights.rim.png")
+        a = material_name(logical_rim_name("graphics/common/lights.rim.png"))
+        b = material_name(logical_rim_name("graphics/envrnmts/towers03/lights.rim.png"))
         self.assertNotEqual(a, b)
 
     def test_same_path_same_name(self):
-        a = material_name("Stat101", "graphics/common/lights.rim.png")
-        b = material_name("Stat101", "graphics/common/lights.rim.png")
-        self.assertEqual(a, b)
+        path = "graphics/common/lights.rim.png"
+        self.assertEqual(material_name(logical_rim_name(path)),
+                         material_name(logical_rim_name(path)))
 
-    def test_generic_dirs_are_dropped(self):
-        self.assertNotIn("graphics", material_name("X", "graphics/a/b.png"))
+    def test_long_names_keep_the_tail(self):
+        deep = "graphics/" + "/".join(f"dir{i:02d}" for i in range(12)) + \
+               "/texture.RIM.png"
+        name = material_name(logical_rim_name(deep))
+        self.assertLessEqual(len(name), 63)
+        self.assertTrue(name.startswith("..."), name)
+        self.assertTrue(name.endswith("texture.RIM"), name)
 
-    def test_only_generic_dirs_falls_back(self):
-        name = material_name("X", "graphics/a.png", fallback="a")
-        self.assertTrue(name.startswith("X_"))
-        self.assertNotIn("graphics", name)
-
-    def test_odd_characters_are_sanitised(self):
-        name = material_name("L", "graphics/envrnmts/mission pack/07 128.rim.png")
-        self.assertTrue(name.replace("_", "").isalnum(), name)
-        self.assertNotIn(" ", name)
-
-    def test_long_paths_are_bounded_and_unique(self):
-        deep = "graphics/" + "/".join(f"dir{i:02d}" for i in range(12)) + "/t.png"
-        name = material_name("Level", deep)
-        self.assertLessEqual(len(name), 60)
-        other = deep.replace("t.png", "u.png")
-        self.assertNotEqual(name, material_name("Level", other))
+    def test_empty_name_falls_back(self):
+        self.assertEqual(material_name("", "fallback.RIM"), "fallback.RIM")
+        self.assertEqual(material_name(""), "texture")
 
     def test_disambiguate_is_deterministic(self):
         a = disambiguate_name("X_lights", "graphics/common/lights.rim.png")

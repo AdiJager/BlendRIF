@@ -1,4 +1,4 @@
-﻿# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 AdiJager
 
 """Texture index, path-first resolution and material naming.
@@ -42,7 +42,7 @@ PATH_PREFIXES = ("graphics/", "textures/", "texture/", "art/", "artwork/")
 GENERIC_DIRS = {"graphics", "textures", "texture", "art", "artwork"}
 
 # Material name segments are ASCII-safe and bounded.
-MAT_NAME_MAX = 60
+MAT_NAME_MAX = 63          # Blender's material-name limit, as in BlendAvP
 _HASH_LEN = 6
 _UNSAFE = re.compile(r"[^0-9a-z_]+")
 
@@ -353,35 +353,41 @@ GAME_EXTENSIONS = (".rim", ".bmp", ".pcx", ".iff", ".lbm", ".tga", ".png",
                    ".jpg", ".jpeg")
 
 
-def material_name(base: str, texture_path: str, fallback: str = "") -> str:
-    """Build a deterministic material name from a texture's path.
+def logical_rim_name(path: str) -> str:
+    """Return the game-side RIM name of a texture path.
 
-    `graphics/common/lights.rim.png` with base `Stat101` becomes
-    `Stat101_common_lights`: generic container directories and the game
-    extension are dropped. The result is bounded, and `disambiguate_name`
-    is available for the rare case of two paths collapsing to one name.
+    A `BMPNAMES` entry already is that name (`Envrnmts\\Battle\\Cliff04.RIM`);
+    an extracted file adds the `graphics\\` archive root and a `.png` suffix
+    (`graphics/Envrnmts/Battle/Cliff04.RIM.png`). Both become
+    `Envrnmts\\Battle\\Cliff04.RIM`, which is the name BlendAvP gives its
+    materials and the value stored in the `RIM_PATH` property.
     """
-    rel = texture_path.replace('\\', '/').lower()
-    parts = [p for p in rel.split('/') if p]
-    if parts:
-        leaf = parts[-1]
-        for ext in (".png", ".jpg", ".jpeg"):
-            if leaf.endswith(ext):
-                leaf = leaf[: -len(ext)]
-                break
-        for ext in GAME_EXTENSIONS:
-            if leaf.endswith(ext):
-                leaf = leaf[: -len(ext)]
-                break
-        parts[-1] = leaf
-    parts = [p for p in parts if p not in GENERIC_DIRS]
-    suffix = "_".join(parts) if parts else (fallback or "texture")
-    clean = _UNSAFE.sub("_", suffix.replace(" ", "_")).strip("_")
-    name = f"{base}_{clean}" if clean else f"{base}_texture"
-    if len(name) > MAT_NAME_MAX:
-        digest = hashlib.sha1(rel.encode("utf-8")).hexdigest()[:_HASH_LEN]
-        name = f"{name[:MAT_NAME_MAX - _HASH_LEN - 1]}_{digest}"
+    name = (path or "").strip().replace("/", "\\")
+    while name.startswith("\\"):
+        name = name[1:]
+    if name.lower().startswith("graphics\\"):
+        name = name[len("graphics\\"):]
+    if name.lower().endswith(".png"):
+        name = name[:-4]
+    while name.startswith("\\"):
+        name = name[1:]
     return name
+
+
+def material_name(logical: str, fallback: str = "") -> str:
+    """Return the Blender material name for a logical RIM path.
+
+    The logical path is unique across the game, so it is the name; the
+    extension is kept and the case is preserved, as in BlendAvP. Blender
+    keeps 63 bytes, so a longer name keeps its tail - the file name is what
+    identifies a texture at a glance, and the full path stays in `RIM_PATH`.
+    """
+    name = (logical or "").strip() or (fallback or "").strip()
+    if not name:
+        return "texture"
+    if len(name) <= MAT_NAME_MAX:
+        return name
+    return "..." + name[-(MAT_NAME_MAX - 3):]
 
 
 def disambiguate_name(name: str, texture_path: str) -> str:

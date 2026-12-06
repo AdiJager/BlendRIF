@@ -31,7 +31,7 @@ from .config import (
 )
 from .utils import log
 from .materials import get_material, apply_matchimg_rule
-from .textures import resolve_texture, material_name
+from .textures import resolve_texture, material_name, logical_rim_name
 
 
 # Precompiled struct parsers - 20-30% faster than unpack_from per call.
@@ -284,10 +284,13 @@ def build_mesh(shape: ShapeGroup, base, name, scale, bitmaps, tex_index,
                    if tex_base else None)
             png = res.png if res else None
 
-            # Material identity comes from the texture's path, so two
-            # textures sharing a file name never share a material.
-            if res and res.source_path:
-                mat_name = material_name(base, res.source_path, tex_base or "")
+            # The material is identified and named by the texture's game-side
+            # RIM path (as in BlendAvP), so two textures sharing a file name
+            # stay apart and a repeated import reuses what is already there.
+            source = tex_raw or (res.source_path if res else "")
+            logical = logical_rim_name(source)
+            if logical:
+                mat_name = material_name(logical, tex_base or "")
             else:
                 mat_name = (f"{base}_{tex_base}" if tex_base
                             else f"{base}_unknown_{bmp_idx}")
@@ -302,7 +305,7 @@ def build_mesh(shape: ShapeGroup, base, name, scale, bitmaps, tex_index,
                     m = get_material(mat_name, png, mat_cache,
                                      raw_name=tex_raw, level_hint=level_hint,
                                      cull_backfaces=cull_backfaces,
-                                     tex_path=res.source_path if res else "")
+                                     tex_path=logical)
                 if mat_timing is not None:
                     mat_timing[0] += time.perf_counter() - _t_mat
                 mat_lookup[mat_name] = len(mat_names)

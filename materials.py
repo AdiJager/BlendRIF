@@ -43,6 +43,9 @@ from .textures import (
 
 # Custom property on materials: the tree-relative texture path.
 TEX_PATH_PROP = "avp_tex_path"
+# The game-side RIM name every material carries (BlendAvP's property), so both
+# add-ons recognise each other's materials instead of creating duplicates.
+RIM_PATH_PROP = "RIM_PATH"
 
 
 # ---------------------------------------------------------------------------
@@ -121,60 +124,111 @@ def _mat_has_image_at(mat, png: str | None) -> bool:
 # Materials
 # ---------------------------------------------------------------------------
 
+def _identity_key(value: str) -> str:
+    """Normalise a stored texture path so two identities compare equal.
+
+    Both a `BMPNAMES` name (`Envrnmts\\Battle\\Cliff04.RIM`) and an extracted
+    file path (`graphics/envrnmts/battle/cliff04.rim.png`) reduce to the same
+    key, so materials made by earlier versions and by BlendAvP are recognised.
+    """
+    text = (value or "").strip().replace("/", "\\")
+    while text.startswith("\\"):
+        text = text[1:]
+    if text.lower().startswith("graphics\\"):
+        text = text[len("graphics\\"):]
+    if text.lower().endswith(".png"):
+        text = text[:-4]
+    return text.casefold()
+
+
+def _material_identity(mat) -> str:
+    """Return the texture identity a material carries, or an empty string."""
+    for prop in (RIM_PATH_PROP, TEX_PATH_PROP):
+        value = mat.get(prop)
+        if value:
+            return str(value)
+    return ""
+
+
+def _find_by_identity(identity_key: str):
+    """Return a material already bound to the same texture, or None."""
+    if not identity_key:
+        return None
+    for mat in bpy.data.materials:
+        stored = _material_identity(mat)
+        if stored and _identity_key(stored) == identity_key:
+            return mat
+    return None
+
+
+def _has_any_image(mat) -> bool:
+    """True when the material already shows a texture (packed or on disk)."""
+    if mat.node_tree is None:
+        return False
+    return any(node.type == 'TEX_IMAGE' and node.image
+               for node in mat.node_tree.nodes)
+
+
+def _wire_image(mat, png: str) -> None:
+    """Add an image texture node for `png` and link it to the Base Color."""
+    bsdf = _get_bsdf(mat)
+    if bsdf is None:
+        return
+    try:
+        image = bpy.data.images.load(png, check_existing=True)
+    except (OSError, RuntimeError):
+        bsdf.inputs["Base Color"].default_value = MAGENTA
+        return
+    texture = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    texture.image = image
+    texture.extension = 'REPEAT'
+    mat.node_tree.links.new(texture.outputs["Color"],
+                            bsdf.inputs["Base Color"])
+
+
 def get_material(name, png, cache, color=None,
                  raw_name: str = "", level_hint: str = "",
                  cull_backfaces: bool = True, tex_path: str = ""):
-    """Return a cached material for (name, png, tex_path); create if needed.
+    """Return the material for one texture, reusing one that already exists.
 
-    `name` is the display name derived from the texture path (see
-    textures.material_name); `png` the resolved file; `tex_path` its
-    tree-relative path, which is what the material is actually keyed
-    and identified by.
+    The material is identified by the texture's game-side RIM path, not by its
+    Blender name: the `RIM_PATH` property (BlendAvP's) and the older
+    `avp_tex_path` are both searched, so importing a level next to materials
+    made by either add-on adds no duplicate. A name that is already taken by a
+    *different* texture gets a hashed suffix instead of being rebound, which
+    would flip every earlier user of that material to the wrong image.
 
-    When `name` is already taken by a material bound to a *different*
-    texture, the new material gets a hashed suffix instead of rebinding
-    the existing one - which would flip every earlier user of that
-    material to the wrong image.
-
-    `cull_backfaces` mirrors the game engine's polygon culling: with
-    True (default) every material produced here - new, reused or
-    disambiguated - gets `use_backface_culling = True`.
+    `cull_backfaces` mirrors the game engine's polygon culling: with True
+    (default) every material produced here - new, reused or disambiguated -
+    gets `use_backface_culling = True`.
     """
-    # Cache key includes the resolved file so two shapes with the same
-    # material name but different textures do not collide.
-    key = (name, png, color)
+    identity = tex_path or raw_name or ""
+    identity_key = _identity_key(identity) if identity else ""
+    key = (name, identity_key, png, color)
     if key in cache:
         return cache[key]
 
-    identity = tex_path or raw_name or (png or "")
-    ex = bpy.data.materials.get(name)
+    ex = _find_by_identity(identity_key)
+    if ex is None:
+        ex = bpy.data.materials.get(name)
+        if ex is not None and identity_key:
+            stored = _material_identity(ex)
+            if stored and _identity_key(stored) != identity_key:
+                ex = None             # the name belongs to another texture
     if ex is not None:
-        ex_path = ex.get(TEX_PATH_PROP, "")
-        same_texture = (ex_path == identity) if identity else True
         if hasattr(ex, "use_backface_culling"):
             ex.use_backface_culling = cull_backfaces
-        if same_texture and (png is None or _mat_has_image_at(ex, png)):
-            bsdf = _get_bsdf(ex)
-            if bsdf is not None:
-                _apply_material_defaults(bsdf)
-            _set_tex_path(ex, identity)
-            cache[key] = ex
-            return ex
-        # Name taken by a different texture: derive a unique name.
-        new_name = disambiguate_name(name, identity or name)
-        alt = bpy.data.materials.get(new_name)
-        if alt is not None and _mat_has_image_at(alt, png):
-            if hasattr(alt, "use_backface_culling"):
-                alt.use_backface_culling = cull_backfaces
-            bsdf = _get_bsdf(alt)
-            if bsdf is not None:
-                _apply_material_defaults(bsdf)
-            cache[key] = alt
-            return alt
-        log.info(f"    [MAT] '{name}' -> '{new_name}' "
-                 f"(name already bound to {ex_path or 'another texture'})")
-        name = new_name
+        bsdf = _get_bsdf(ex)
+        if bsdf is not None:
+            _apply_material_defaults(bsdf)
+        if png and not _has_any_image(ex):
+            _wire_image(ex, png)
+        _set_tex_path(ex, identity)
+        cache[key] = ex
+        return ex
 
+    if identity_key:
+        name = _unique_name(name, identity_key)
     m = bpy.data.materials.new(name)
     nodes, links, bsdf = _new_principled(m, cull_backfaces=cull_backfaces)
     if color:
@@ -195,14 +249,31 @@ def get_material(name, png, cache, color=None,
     return m
 
 
+def _unique_name(name: str, identity_key: str) -> str:
+    """Return a material name free for this identity, hashing on a clash."""
+    existing = bpy.data.materials.get(name)
+    if existing is None or _identity_key(_material_identity(existing)) == identity_key:
+        return name
+    base = disambiguate_name(name, identity_key)
+    candidate = base
+    suffix = 1
+    while True:
+        existing = bpy.data.materials.get(candidate)
+        if existing is None or _identity_key(_material_identity(existing)) == identity_key:
+            return candidate
+        suffix += 1
+        candidate = f"{base}.{suffix:03d}"
+
+
 def _set_tex_path(mat, tex_path: str) -> None:
-    """Record the source texture path on a material, when known."""
+    """Record the texture's identity on a material, in both properties."""
     if not tex_path:
         return
-    try:
-        mat[TEX_PATH_PROP] = tex_path
-    except (TypeError, ValueError):
-        pass
+    for prop in (RIM_PATH_PROP, TEX_PATH_PROP):
+        try:
+            mat[prop] = tex_path
+        except (TypeError, ValueError):
+            pass
 
 
 # ---------------------------------------------------------------------------

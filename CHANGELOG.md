@@ -45,6 +45,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   UV reading is unchanged: the game's own masks (`0xFFF` for the bitmap,
   the `0xF000` UV extension) are kept as they were.
 
+### Changed
+
+- **Materials are named by the game's own RIM path.** A material is called
+  `Envrnmts\\Battle\\Cliff04.RIM` — the full logical path, extension and
+  case kept, `graphics\\` stripped — instead of
+  `<level>_envrnmts_battle_cliff04`. The path is also stored in a new
+  `RIM_PATH` property (the one BlendAvP writes), next to `avp_tex_path`.
+  Names longer than Blender's 63 bytes keep their tail.
+- **Re-importing a level adds no duplicate materials.** Before creating a
+  material the importer now looks for one already bound to the same texture
+  by `RIM_PATH` or `avp_tex_path`, so a second import, or one into a
+  `.blend` that already holds BlendAvP's texture library, reuses it (and
+  fills in a missing image instead of making a copy).
+
 ## [1.3.2] - 2026-10-26
 
 ### Fixed
