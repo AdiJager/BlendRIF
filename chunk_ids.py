@@ -64,6 +64,12 @@ class Chunk:
     WAYPOINT = "WAYPOINT"
     R6WAYPNT = "R6WAYPNT"
 
+    # --- environment ---------------------------------------------------
+    # ENVSDSCL carries one double: the level's own scale. The game multiplies
+    # its global scale by it when it places the level (Projload.cpp,
+    # set_local_scale), so the importer applies the same product.
+    ENVSDSCL  = "ENVSDSCL"
+
     # --- lights / animation -------------------------------------------
     LIGHTSET  = "LIGHTSET"
     STDLIGHT  = "STDLIGHT"

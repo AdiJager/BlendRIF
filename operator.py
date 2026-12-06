@@ -382,6 +382,15 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         )
         scan = scanner.scan(decoded)
 
+        # The level's own scale (ENVSDSCL) multiplies the import option, as the
+        # game multiplies its global scale (Projload.cpp, set_local_scale).
+        # Every stage below takes this combined value, so geometry, markers,
+        # lights, paths and animations stay in one scale.
+        scale = self.scale * scan.environment_scale
+        if scan.environment_scale != 1.0:
+            log.info(f"World scale: {scale:g} "
+                     f"(option {self.scale:g} x level {scan.environment_scale:g})")
+
         if self.diagnostics_mode:
             self.report({'INFO'}, "Diagnostics complete.")
             return {'FINISHED'}
@@ -428,7 +437,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         ext_stats = {"with_extfl": 0, "resolved": 0}
 
         ctx = ImportContext(
-            base=base, scale=self.scale,
+            base=base, scale=scale,
             bmp_names=scan.bmp_names, tex_idx=tex_idx,
             bm_mode=self.bitmap_mode,
             uv_int16_mode=_UV_INT16,
@@ -469,7 +478,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             state["timings"]["  1c Materials"] = sub_timings["mat"]
 
         t = time.perf_counter()
-        run_stage_char_hierarchy(scan, base, cols, counters, self.scale)
+        run_stage_char_hierarchy(scan, base, cols, counters, scale)
         if scan.char_bones:
             state["timings"]["Stage 1c CharHier"] = time.perf_counter() - t
 
@@ -495,7 +504,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         t = time.perf_counter()
         run_stage_lights(
             StageLightsConfig(import_lights=self.import_lights,
-                              scale=self.scale),
+                              scale=scale),
             scan, counters, base, cols,
         )
         if scan.lightset_list and self.import_lights:
@@ -512,7 +521,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                 import_camorign=self.import_camorign,
                 import_paths=self.import_paths,
                 import_waypoints=self.import_waypoints,
-                scale=self.scale,
+                scale=scale,
             ),
             scan, counters, base, cols,
         )
@@ -522,7 +531,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         run_stage_level_animations(
             StageLevelAnimConfig(
                 animate_objects=self.animate_objects,
-                scale=self.scale,
+                scale=scale,
                 animation_fps=self.animation_fps,
             ),
             scan, counters, base, cols,
@@ -534,7 +543,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         run_stage_char_animations(
             StageCharAnimConfig(
                 animate_characters=self.animate_characters,
-                scale=self.scale,
+                scale=scale,
                 animation_fps=self.animation_fps,
                 char_anim_limit=self.char_anim_limit,
             ),

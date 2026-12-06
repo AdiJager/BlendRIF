@@ -37,6 +37,9 @@ level_baker.py.
 
 from __future__ import annotations
 
+import math
+import struct
+
 from dataclasses import dataclass, field
 
 from .chunks import (
@@ -125,6 +128,9 @@ class MorphGroup:
 class ScanResult:
     """Everything the importer reads from a decoded RIF before bpy is touched."""
     level_name: str = "Unknown"
+    # ENVSDSCL: the level's own scale, applied on top of the import option.
+    # 1.0 when the level has no such chunk.
+    environment_scale: float = 1.0
     bmp_names: dict = field(default_factory=dict)
     matchimg_index: dict = field(default_factory=dict)
     clrlookp_table: list | None = None
@@ -213,7 +219,7 @@ class RifScanner:
     # ------------------------------------------------------------------
 
     def _scan_header(self, decoded, scan, resync_max):
-        """Read RIFFNAME, BMPNAMES, MATCHIMG and CLRLOOKP."""
+        """Read RIFFNAME, ENVSDSCL, BMPNAMES, MATCHIMG and CLRLOOKP."""
         level = _find_level_name(decoded, resync_max)
         if level is not None:
             scan.level_name = level
@@ -225,6 +231,30 @@ class RifScanner:
         else:
             log.info(f"Level: {scan.level_name} "
                      f"(no level RIFFNAME; keeping default)")
+
+        # A level may carry its own scale. The game multiplies the global
+        # scale by it (Projload.cpp, set_local_scale), so a level with 0.8 is
+        # built 20% smaller than the same geometry without the chunk. A
+        # malformed value never stops an import: the level is loaded at 1.0
+        # and the reason is logged.
+        scales = find_all_chunks(decoded, Chunk.ENVSDSCL, max_depth=8,
+                                 resync_max=resync_max)
+        if len(scales) > 1:
+            log.warning(f"ENVSDSCL: {len(scales)} chunks found - "
+                        f"using the first")
+        if scales:
+            if len(scales[0]) < 8:
+                log.warning("ENVSDSCL: payload shorter than 8 bytes - "
+                            "level scale ignored")
+            else:
+                value = struct.unpack_from("<d", scales[0])[0]
+                if not math.isfinite(value) or not 0 < value <= 1000:
+                    log.warning(f"ENVSDSCL: {value!r} outside 0 < s <= 1000 - "
+                                f"level scale ignored")
+                else:
+                    scan.environment_scale = value
+                    if value != 1.0:
+                        log.info(f"ENVSDSCL: level scale {value:g}")
 
         all_bmp = find_all_chunks(decoded, Chunk.BMPNAMES, max_depth=8,
                                   resync_max=resync_max)

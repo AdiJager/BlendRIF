@@ -6,6 +6,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-06
+
+### Fixed
+
+- **Levels keep their own scale.** Some levels store a scale in `ENVSDSCL`
+  and the game multiplies its global scale by it when it places the level
+  (`Projload.cpp`, `set_local_scale`). The importer ignored the chunk, so
+  those levels came in larger than in the game. Five shipped levels carry
+  it: `Area52`, `Vaults` and `Vaults_M` at 0.8, `nostromo` and
+  `nostromo_coop` at 0.9 — they used to import 25% and 11% too large. The
+  level scale now multiplies the **Scale World** option and applies to
+  geometry, markers, lights, paths and animations alike. A malformed or
+  out-of-range value is ignored with a warning instead of failing the
+  import.
+
 ## [1.3.2] - 2026-10-26
 
 ### Fixed
