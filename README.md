@@ -26,16 +26,20 @@ Blender scene. Materials are set up for Eevee by default.
   sound emitters, and other markers.
 - **Morph targets** — optional (off by default) import of the alternate
   geometry the game blends morphing doors and hatches to.
+- **Fragments** — the debris destructible objects break into: fragment
+  resources referenced by name (`FRAGTYPE`) and inline fragment geometry
+  (`SHPFRAGS`) of placed shapes, imported into a dedicated `Fragments`
+  collection. Other named shapes without a placed object (ammo, pickups,
+  weapons) land in `OrphanResources`.
 
 ---
 
 ## Requirements
 
 - **Blender 4.2 or newer.**
-- **Aliens vs Predator (1999) game files** with the `shape_rifs/`
-  directory from the *AvP Editing Tools* package placed next to the
-  other game asset folders. The importer needs it to resolve external
-  shape references used by many levels.
+- **Aliens vs Predator (1999) game files.** Shape geometry is stored
+  inline in every `.RIF` file (that is also what the game renders), so
+  no additional `shape_rifs/` directory is needed.
 - **A `fastfile/` directory** (part of the standard game install) if
   you want textures to be extracted from the FFL archives.
 
@@ -82,7 +86,7 @@ because Blender keeps the previous module in memory until restart.
 
 Imported objects land in a `<filename>_<tag>` collection tree
 (`geometry`, `empties`, `lights`, `animations`, optionally
-`missing_ext`), so different imports stay separated.
+`Fragments` and `OrphanResources`), so different imports stay separated.
 
 For character animations, the default sequence is unmuted on every
 bone — switch between sequences in the NLA editor to preview the rest.
@@ -99,16 +103,17 @@ afterwards.
 - **Scale World** — global scale for the imported scene. The default
   `0.001` gives a near-real-world size. A level's own scale (`ENVSDSCL`)
   multiplies it, as the game does.
-- **Pivot Mode** — whether to recenter object pivots. `Rotated only`
-  recenters just the rotated ones; `None` keeps them as stored;
-  `All` recenters everything (debug).
-- **External RIF** — how to pick between a placeholder shape and a
-  shape from an external RIF when both are available. `Auto` picks
-  the one with more vertices; `Prefer ext` / `Prefer placeholder`
-  force a side.
-- **Orphan Shapes** — what to do with shapes the game does not
-  render. `Skip` matches the game; `Keep at origin` and `Infer` are
-  for debugging.
+- **Pivot Mode** — where the object origin sits. `Game pivot` (default)
+  keeps vertices in local space and takes origin/rotation from
+  `OBJHEAD1`, exactly the pivot the game renders around. The legacy
+  modes (`Rotated only`, `None`, `All`) bake the world transform into
+  the vertices and place the origin at the bounding-box center or the
+  world origin — kept for compatibility and debugging.
+- **Unplaced shapes** — shapes without an `OBJHEAD1` are not placed
+  objects: fragment resources and other named shapes (ammo, pickups,
+  weapons) are imported unplaced into the `Fragments` /
+  `OrphanResources` collections, and nameless shapes — which the game
+  can never reach — are skipped.
 - **Auto Smooth** — apply smooth shading to imported meshes with the
   given hard-edge angle.
 
@@ -154,6 +159,10 @@ geometry of shapes that morph (doors, hatches, the xenoborg room),
 placed like the parent shape and grouped in a dedicated
 `<level>_Morphs` collection so they stay apart from the level
 geometry.
+**Import Fragments** (on by default) adds the inline fragment geometry
+(`SHPFRAGS` sub-shapes) of placed shapes, placed like the parent shape
+into `<level>_Fragments`. Fragment resources referenced by name and
+other named unplaced shapes are imported regardless of this toggle.
 
 **Animation**
 - **Animate Level Tracks** — animated objects as NLA strips.
@@ -168,9 +177,6 @@ geometry.
 **Debug**
 - **Diagnostic Mode** — parse and log the file without creating any
   Blender data.
-- **Mark Missing SHPEXTFL** — drop an Empty at every external
-  reference that could not be resolved, so you can see where it was
-  in-game.
 
 ### Example: importing a level
 
@@ -209,8 +215,8 @@ the NLA editor.
   supported.
 - **No armature.** A character's bones are mesh objects in a parented
   hierarchy, not an armature: there is no Pose Mode and no rig to retarget.
-- **Not imported:** fragment systems, animated UVs, module
-  streaming, vertex tint, morph targets, and sprites.
+- **Not imported:** animated UVs, module streaming, vertex tint,
+  and sprites.
 - **Tested on Blender 5.3.** The add-on targets 4.2 or newer; older
   versions are untested.
 

@@ -6,6 +6,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-25
+
+### Added
+
+- **Fragment system.** `FRAGTYPE`/`FRGTYPSC` types and `SHPFRAGS`
+  (typed and inline sub-shapes) are now parsed, resolved by runtime
+  name, and imported into a dedicated `Fragments` collection, with
+  `avp_frag_*` properties linking parents, types and resources.
+  Inline fragments are gated by the new **Import Fragments** option
+  (on by default; FAST turns it off).
+- **Named unplaced shapes are imported as resources.** Shapes without
+  a placed object that carry a runtime name (ammo, pickups, weapons)
+  land in `OrphanResources` in local space at the game's global scale.
+- **`GAME_PIVOT` pivot mode** — vertices stay local and the object
+  origin/rotation come from `OBJHEAD1`, the game's own pivot.
+
+### Changed
+
+- **Default pivot is now the game pivot.** Imported world geometry is
+  unchanged; object origins now sit at the pivot stored in the RIF.
+  The previous modes remain as legacy baked modes.
+- **Geometry always comes from inside the imported RIF.** The
+  `shape_rifs/` directory is no longer needed (or read) to import a
+  level faithfully — the game itself renders the inline copy.
+
+### Removed
+
+- **External RIF selection** (`Auto` / `Prefer ext` / `Prefer placeholder`).
+  The external copy is an editor library master that can differ in
+  scale and tessellation from the level's inline shape; the runtime
+  never substitutes it. Scripts setting `ext_rif_strategy` will break.
+- **Orphan Shapes option** (Skip/Keep at origin/Infer). Unplaced shapes
+  are now classified deterministically: fragment resources, named
+  resources, or skipped when nameless (the game cannot reach them).
+- **Mark Missing SHPEXTFL** debug markers — nothing external is
+  resolved any more, so there is nothing to mark.
+
 ## [1.3.4] - 2026-12-25
 
 ### Removed

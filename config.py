@@ -40,7 +40,14 @@ MAT_SPECULAR  = 0.0
 # ---------------------------------------------------------------------------
 
 class PivotMode(str, Enum):
-    """How to handle object pivots on import."""
+    """How to handle object pivots on import.
+
+    GAME_PIVOT is the faithful mode: vertices stay in shape-local
+    space and the object's location/rotation come from OBJHEAD1,
+    exactly like the game places the shape. The other values are
+    legacy baked-world modes kept for compatibility/debug.
+    """
+    GAME_PIVOT     = "GAME_PIVOT"
     ROTATED_ONLY = "ROTATED_ONLY"
     NONE         = "NONE"
     ALL          = "ALL"
@@ -60,16 +67,21 @@ UV_SCALES = [
 UV_DATA_TYPES = [("FLOAT", "Float", ""), ("INT16", "Int16", "")]
 
 PIVOT_MODES = [
-    (PivotMode.ROTATED_ONLY.value, "Rotated only",
-     "Center only objects whose quaternion is non-identity - the pivot is moved "
-     "to the geometry center. This matches the game's pivot behavior for rotating "
-     "entities. Objects without rotation keep the pivot stored in the RIF file."),
-    (PivotMode.NONE.value, "None",
-     "Do not center anything - keep the pivot exactly as stored in the RIF file. "
-     "Use this if you want to reproduce the raw coordinates."),
-    (PivotMode.ALL.value, "All",
-     "Center every object regardless of rotation. Useful for debugging or when "
-     "the pivot in the file is clearly wrong."),
+    (PivotMode.GAME_PIVOT.value, "Game pivot",
+     "Object origin and rotation come from OBJHEAD1.location/orientation and "
+     "vertices stay in local space - the same pivot the game renders around. "
+     "Imported world geometry is identical to the legacy modes."),
+    (PivotMode.ROTATED_ONLY.value, "Rotated only (legacy)",
+     "Legacy: the world transform is baked into the vertices and only rotated "
+     "objects are recentered to their bounding-box center. The origin is NOT "
+     "the game pivot."),
+    (PivotMode.NONE.value, "None (legacy)",
+     "Legacy: the world transform is baked into the vertices and the object "
+     "origin stays at the world origin (0,0,0) - NOT the pivot stored in the "
+     "RIF. Useful to reproduce raw coordinates."),
+    (PivotMode.ALL.value, "All (legacy/debug)",
+     "Legacy/debug: baked vertices with every object centered on its "
+     "bounding-box center. Not related to the game pivot."),
 ]
 
 COLLECTION_GROUPS = {

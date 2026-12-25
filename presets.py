@@ -49,7 +49,7 @@ def apply_preset(self, context):
         self.cull_backfaces = True
         self.diagnostics_mode = False
         self.import_morph = False
-        self.pivot_mode = "ROTATED_ONLY"
+        self.pivot_mode = "GAME_PIVOT"
         self.import_fragments = True
     elif p == "FAST":
         self.auto_smooth = False
@@ -71,7 +71,7 @@ def apply_preset(self, context):
         self.cull_backfaces = True    # irrelevant when materials off
         self.diagnostics_mode = False
         self.import_morph = False
-        self.pivot_mode = "ROTATED_ONLY"
+        self.pivot_mode = "GAME_PIVOT"
         self.import_fragments = False
     elif p == "DEBUG":
         self.auto_smooth = False

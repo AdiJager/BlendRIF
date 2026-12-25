@@ -149,5 +149,19 @@ class TestExternalRifRemoved(unittest.TestCase):
                     self.assertNotIn(token, text)
 
 
+class TestGamePivotDefault(unittest.TestCase):
+    """GAME_PIVOT (object transform from OBJHEAD1) is the default."""
+
+    def test_game_pivot_is_first_mode_and_context_default(self):
+        self.assertEqual(config.PIVOT_MODES[0][0], config.PivotMode.GAME_PIVOT.value)
+        ctx_fields = {f.name: f for f in fields(ImportContext)}
+        self.assertEqual(ctx_fields["pivot_mode"].default,
+                         config.PivotMode.GAME_PIVOT)
+
+    def test_legacy_modes_still_exist(self):
+        values = [m.value for m in config.PivotMode]
+        self.assertEqual(values, ["GAME_PIVOT", "ROTATED_ONLY", "NONE", "ALL"])
+
+
 if __name__ == "__main__":
     unittest.main()

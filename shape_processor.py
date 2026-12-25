@@ -66,7 +66,7 @@ class ImportContext:
     # Texture resolution counters (textures.TextureStats), shared by every
     # shape of the import; None disables counting.
     tex_stats: object | None = None
-    pivot_mode: PivotMode = PivotMode.ROTATED_ONLY
+    pivot_mode: PivotMode = PivotMode.GAME_PIVOT
     use_rotation: bool = True
     clrlookp_table: list | None = None
     # Scale for shapes without a placed object (named runtime
@@ -171,10 +171,12 @@ def process_shape(shape: ShapeGroup, obj: ObjHead | None, idx: int,
         return None
     ox, oy, oz, quat = resolved
 
-    # Character mode uses object-level transforms; non-character keeps
-    # the legacy path that bakes the world transform into the vertices.
+    # Character mode and GAME_PIVOT use object-level transforms; the
+    # legacy pivot modes bake the world transform into the vertices.
     char_loc: tuple[float, float, float] | None = None
     char_quat: Quaternion | None = None
+    game_loc: tuple[float, float, float] | None = None
+    game_quat: Quaternion | None = None
 
     # Unplaced resources use the global-only resource scale (see the
     # ImportContext field); everything else uses the combined scale.
@@ -206,6 +208,29 @@ def process_shape(shape: ShapeGroup, obj: ObjHead | None, idx: int,
         char_loc = (vx * ctx.scale, vy * ctx.scale, vz * ctx.scale)
         q_avp = Quaternion((quat[3], quat[0], quat[1], quat[2]))
         char_quat = (_R_AXIS_MAT3 @ q_avp.to_matrix()).to_quaternion()
+    elif ctx.pivot_mode == PivotMode.GAME_PIVOT:
+        # Game pivot: vertices stay in the shape's local space (axis
+        # conversion + scale only); the OBJHEAD1 transform goes on the
+        # object, exactly as the game places it (PVISIBLE.C:1388-1400).
+        # World position is unchanged vs the baked path:
+        #   loc_b + R_b * v_b
+        #   = S*A*t + (A*R*A^-1) * (S*A*v) = S*A*(R*v + t)
+        # with A the axis-conversion rotation and S the scalar scale.
+        def xform(v):
+            vx, vy, vz = float(v[0]), float(v[1]), float(v[2])
+            ax, ay, az = apply_axis(vx, vy, vz)
+            return (ax * eff_scale, ay * eff_scale, az * eff_scale)
+
+        do_center = False
+
+        vx, vy, vz = apply_axis(ox, oy, oz)
+        game_loc = (vx * eff_scale, vy * eff_scale, vz * eff_scale)
+        if ctx.use_rotation and not is_identity_quat(quat):
+            q_avp = Quaternion((quat[3], quat[0], quat[1], quat[2]))
+            game_quat = (_R_AXIS_MAT3 @ q_avp.to_matrix()
+                         @ _R_AXIS_MAT3.transposed()).to_quaternion()
+        else:
+            game_quat = Quaternion((1.0, 0.0, 0.0, 0.0))
     else:
         has_rot = not is_identity_quat(quat)
         rot_mat = (quat_to_mat(*quat)
@@ -263,6 +288,10 @@ def process_shape(shape: ShapeGroup, obj: ObjHead | None, idx: int,
         o.location = char_loc
         o.rotation_mode = 'QUATERNION'
         o.rotation_quaternion = char_quat
+    elif game_loc is not None and game_quat is not None:
+        o.location = game_loc
+        o.rotation_mode = 'QUATERNION'
+        o.rotation_quaternion = game_quat
     else:
         o.location = loc
     return name

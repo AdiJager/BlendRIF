@@ -122,11 +122,12 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                     "gives a scene close to real-world size")
     pivot_mode: bpy.props.EnumProperty(
         name="Pivot Mode",
-        items=[(m[0], m[1], m[2]) for m in PIVOT_MODES], default="ROTATED_ONLY",
+        items=[(m[0], m[1], m[2]) for m in PIVOT_MODES], default="GAME_PIVOT",
         description="How to handle object pivots.\n"
-                    "Rotated only: only re-center objects with non-identity rotation.\n"
-                    "None: keep the pivot as stored in the RIF file.\n"
-                    "All: re-center every object (debug)")
+                    "Game pivot: origin/rotation from OBJHEAD1, vertices local "
+                    "(the game's own pivot).\n"
+                    "Legacy modes: world transform baked into vertices, origin "
+                    "at bounding-box center or world origin.")
     auto_smooth: bpy.props.BoolProperty(
         name="Auto Smooth", default=True,
         description="After import, apply Auto Smooth to all imported meshes so "
