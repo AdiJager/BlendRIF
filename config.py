@@ -91,8 +91,6 @@ class ExtRifStrategy(str, Enum):
 # Enum item lists consumed by bpy.props.EnumProperty
 # ---------------------------------------------------------------------------
 
-BITMAP_MODES = [("LO12", "LO12", ""), ("HI12", "HI12", "")]
-
 UV_SCALES = [
     ("0.0078125",  "/128",  ""),
     ("0.00390625", "/256",  ""),

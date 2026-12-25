@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-25
+
+### Removed
+
+- **Bitmap Mode removed.** The option never changed which texture was loaded:
+  material lookup already uses the polygon's 12-bit texture index
+  (`colour & 0xFFF`). The dead operator property, its UI control and the
+  unused parameter plumbing have been removed.
+
 ## [1.3.3] - 2026-12-06
 
 ### Fixed

@@ -34,8 +34,6 @@ def draw_operator_panels(op, layout):
     box.label(text="Materials", icon='MATERIAL')
     box.prop(op, "import_materials")
     row = box.row(); row.enabled = op.import_materials
-    row.prop(op, "bitmap_mode")
-    row = box.row(); row.enabled = op.import_materials
     row.prop(op, "apply_matchimg")
     row = box.row(); row.enabled = op.import_materials
     row.prop(op, "use_clrlookp")

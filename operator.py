@@ -55,7 +55,7 @@ from .ffl_bridge import ensure_textures
 from .rif_loader import load_rif_auto, build_rif_index
 from .utils import log, configure_logging
 from .config import (
-    BITMAP_MODES, PIVOT_MODES, EXT_RIF_STRATEGIES, ORPHAN_MODES,
+    PIVOT_MODES, EXT_RIF_STRATEGIES, ORPHAN_MODES,
     MAT_ROUGHNESS, MAT_SPECULAR,
     OrphanMode, PivotMode, ExtRifStrategy,
 )
@@ -171,11 +171,6 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         description="Create Blender materials and load textures for imported "
                     "geometry. Disable for a fast geometry-only import that "
                     "skips all texture and material work")
-    bitmap_mode: bpy.props.EnumProperty(
-        name="Bitmap Mode",
-        items=[(m[0], m[1], m[2]) for m in BITMAP_MODES], default="LO12",
-        description="Which bitmap LOD to use for material lookup: "
-                    "LO12 = low-resolution textures, HI12 = high-resolution")
     apply_matchimg: bpy.props.BoolProperty(
         name="Use MATCHIMG", default=True,
         description="Apply MATCHIMG texture substitution rules found in the RIF "
@@ -439,7 +434,6 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         ctx = ImportContext(
             base=base, scale=scale,
             bmp_names=scan.bmp_names, tex_idx=tex_idx,
-            bm_mode=self.bitmap_mode,
             uv_int16_mode=_UV_INT16,
             mat_cache={}, matchimg_index=scan.matchimg_index,
             rif_index=rif_index, ext_cache={}, ext_stats=ext_stats,

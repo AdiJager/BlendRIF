@@ -115,8 +115,6 @@ afterwards.
 **Materials**
 - **Import Materials** — master toggle for all texture and material
   work. Turn off for a fast geometry-only pass.
-- **Bitmap Mode** — choose between the low-res (`LO12`) and
-  high-res (`HI12`) texture set.
 - **Use MATCHIMG** — apply the game's built-in texture substitution
   rules.
 - **Use CLRLOOKP** — use the game's color palette to tint polygons

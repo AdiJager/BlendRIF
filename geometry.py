@@ -212,7 +212,7 @@ def is_identity_quat(q, eps: float = 1e-6) -> bool:
 
 
 def build_mesh(shape: ShapeGroup, base, name, scale, bitmaps, tex_index,
-               bm_mode, mat_cache,
+               mat_cache,
                transform=None, do_center=False, clrlookp_table=None,
                matchimg_index=None, uv_int16_mode=False,
                level_hint: str = "",
