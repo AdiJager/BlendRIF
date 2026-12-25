@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 AdiJager
 
-"""Stage 1 (geometry), Stage 1c (character hierarchy), Stage 1d (morphs).
+"""Stage 1 (geometry), Stage 1c (character hierarchy), Stage 1d (morphs),
+Stage 1e (inline fragments).
 
-Stage 1 iterates RBOBJECTS placements, then orphan shapes, and
-delegates per-shape work to shape_processor.process_shape. Stage 1c
-parents the resulting mesh objects according to the OBJCHIER tree and
-installs matrix_parent_inverse = M_abs[parent].inverted() using
+Stage 1 iterates RBOBJECTS placements, then the shapes without a placed
+object, classified by classify_unplaced_shapes: FRGTYPSC-referenced
+shapes become fragment resources, other named shapes become named
+resources (ammo/pickups/weapons the game fetches by name), and unnamed
+shapes are skipped (the game can never register or reach them).
+Stage 1c parents the resulting mesh objects according to the OBJCHIER
+tree and installs matrix_parent_inverse = M_abs[parent].inverted() using
 matrices computed locally - never reads Blender's lazy
 parent.matrix_world.
 
@@ -15,6 +19,11 @@ alternate geometry the game blends to and never draws on its own. They
 share the parent shape's local coordinates, so each target is placed
 with the parent's OBJHEAD1 transform and linked into a dedicated
 `<level>_Morphs` collection; the option is off by default.
+
+Stage 1e imports inline fragment subshapes (SHPFRAGS > SUBSHAPE) of
+placed shapes the same way, into `<level>_Fragments`. Shapes carrying a
+fragment TYPE (SHPFRGTP) keep their inline subshapes unimported - the
+game ignores them in that case (chnkload.cpp:859-866).
 
 Virtual bones: a bone in the OBJCHIER tree with no matching OBJHEAD1
 is legal - attachment points, pivots and rigs for throwable items
@@ -39,9 +48,15 @@ from dataclasses import replace
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-from .config import OrphanMode
+from dataclasses import dataclass
+
+from .parsers.fragments import registered_shape_name
 from .props import AVP_PROP_MORPH_INDEX, AVP_PROP_MORPH_PARENT, AVP_PROP_TYPE
-from .props import AVP_TYPE_MORPH
+from .props import (
+    AVP_PROP_FRAG_COUNT, AVP_PROP_FRAG_INDEX, AVP_PROP_FRAG_LOC,
+    AVP_PROP_FRAG_PARENT, AVP_PROP_FRAG_TYPE, AVP_PROP_RESOURCE_NAME,
+    AVP_TYPE_FRAGMENT, AVP_TYPE_MORPH, AVP_TYPE_NAMED_RESOURCE,
+)
 from .shape_processor import process_shape
 from .utils import log, apply_axis
 
@@ -50,8 +65,86 @@ from .utils import log, apply_axis
 _R_AXIS_MAT3 = Matrix.Rotation(-math.pi / 2.0, 3, 'X')
 
 
-def run_stage_geometry(scan, ctx, stats, geometry_collection):
-    """Import every placement, then orphan shapes; returns sub-timings."""
+@dataclass
+class UnplacedClassification:
+    """Partition of the shapes that have no placed object.
+
+    frag_indices:   referenced by a FRGTYPSC (fragment resources)
+    named_indices:  other shapes with a runtime name (named resources)
+    unnamed_indices: no runtime name - the game can never register
+                    or reach them, so they are always skipped
+    frag_info:      shape index -> (frag type name, FragRefResolution)
+                    of the first reference that resolved to it
+    """
+    frag_indices: set
+    named_indices: set
+    unnamed_indices: set
+    frag_info: dict
+
+
+def classify_unplaced_shapes(scan) -> UnplacedClassification:
+    """Classify shapes without a placed object from scan data only."""
+    frag_info: dict = {}
+    for res in scan.frag_resolutions:
+        for ref in res.refs:
+            for idx in ref.shape_indices:
+                frag_info.setdefault(idx, (res.frag_type_name, ref))
+
+    frag_indices: set = set()
+    named_indices: set = set()
+    unnamed_indices: set = set()
+    for idx, g in enumerate(scan.shapes):
+        h = scan.shape_headers[idx] if idx < len(scan.shape_headers) else None
+        placed = (h is not None and h.file_id_num >= 0
+                  and h.file_id_num in scan.id_to_objs)
+        if placed:
+            continue
+        if idx in frag_info:
+            frag_indices.add(idx)
+        elif registered_shape_name(g) is not None:
+            named_indices.add(idx)
+        else:
+            unnamed_indices.add(idx)
+    return UnplacedClassification(frag_indices, named_indices,
+                                  unnamed_indices, frag_info)
+
+
+def _set_prop(obj, key, value) -> None:
+    try:
+        obj[key] = value
+    except (TypeError, ValueError):
+        pass
+
+
+def _frag_count_for_parent(scan, shape_frags) -> int:
+    """Fragment count recorded on a placed parent object."""
+    if shape_frags.frag_type_name:
+        total = 0
+        for res in scan.frag_resolutions:
+            if res.frag_type_name.lower() == shape_frags.frag_type_name.lower():
+                total += sum(r.num_fragments for r in res.refs)
+        return total
+    return sum(s.num_fragments for s in shape_frags.subshapes)
+
+
+def _apply_parent_frag_props(scan, shp_idx: int, obj) -> None:
+    """Record SHPFRAGS linkage on a placed parent object (always,
+    independent of whether inline fragment meshes are imported)."""
+    sf = scan.shape_frags.get(shp_idx)
+    if sf is None or obj is None:
+        return
+    _set_prop(obj, AVP_PROP_FRAG_TYPE, sf.frag_type_name or "")
+    _set_prop(obj, AVP_PROP_FRAG_COUNT, _frag_count_for_parent(scan, sf))
+
+
+def run_stage_geometry(scan, ctx, stats, geometry_collection,
+                       frag_collection=None, orphan_collection=None):
+    """Import every placement, then unplaced shapes; returns sub-timings.
+
+    Unplaced shapes follow classify_unplaced_shapes: fragment
+    resources go to frag_collection, other named shapes to
+    orphan_collection, unnamed shapes are skipped (counted).
+    """
     shapes = scan.shapes
     placements = scan.all_obj_headers
 
@@ -105,6 +198,8 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection):
                     obj = geometry_collection.objects.get(name)
                     if obj is not None and oh.tag:
                         obj["avp_tag"] = oh.tag
+                    if obj is not None:
+                        _apply_parent_frag_props(scan, shp_idx, obj)
                 else:
                     stats.skipped_nogeom += 1
                     log.warning(f"  [{i:03d}] no geometry "
@@ -116,29 +211,50 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection):
         if use_progress:
             wm.progress_end()
 
-    referenced_ids = set(scan.id_to_objs.keys())
-    for i, g in enumerate(shapes):
-        h = scan.shape_headers[i]
-        if h is not None and h.file_id_num >= 0 \
-                and h.file_id_num in referenced_ids:
-            continue
-        if ctx.orphan_mode == OrphanMode.SKIP:
-            stats.orphan_skipped += 1
-            continue
-        try:
-            name = process_shape(g, None, i, ctx, geometry_collection,
-                                 sub_timings)
-            if name:
-                stats.ok += 1
-                stats.orphan_ok += 1
-            else:
-                stats.orphan_skipped += 1
-        except (ValueError, RuntimeError, KeyError) as e:
-            log.error(f"  [orphan {i:03d}] ERR: {type(e).__name__}: {e}")
+    classification = classify_unplaced_shapes(scan)
+    res_scale = ctx.resource_scale if ctx.resource_scale is not None else ctx.scale
 
-    if stats.orphan_skipped:
-        log.info(f"  Orphan shapes: {stats.orphan_skipped} "
-                 f"[mode: {ctx.orphan_mode.name}]")
+    for i in sorted(classification.frag_indices):
+        target = frag_collection or geometry_collection
+        type_name, ref = classification.frag_info[i]
+        try:
+            nm = process_shape(shapes[i], None, i, ctx, target, sub_timings)
+            if nm:
+                stats.ok += 1
+                stats.frag_resource_ok += 1
+                obj = target.objects.get(nm)
+                if obj is not None:
+                    _set_prop(obj, AVP_PROP_TYPE, AVP_TYPE_FRAGMENT)
+                    _set_prop(obj, AVP_PROP_FRAG_TYPE, type_name)
+                    _set_prop(obj, AVP_PROP_FRAG_COUNT, ref.num_fragments)
+                    lx, ly, lz = ref.location
+                    ax, ay, az = apply_axis(lx, ly, lz)
+                    _set_prop(obj, AVP_PROP_FRAG_LOC,
+                              (ax * res_scale, ay * res_scale, az * res_scale))
+        except (ValueError, RuntimeError, KeyError) as e:
+            log.error(f"  [frag-resource {i:03d}] ERR: {type(e).__name__}: {e}")
+
+    for i in sorted(classification.named_indices):
+        target = orphan_collection or geometry_collection
+        try:
+            nm = process_shape(shapes[i], None, i, ctx, target, sub_timings)
+            if nm:
+                stats.ok += 1
+                stats.named_resource_ok += 1
+                obj = target.objects.get(nm)
+                if obj is not None:
+                    _set_prop(obj, AVP_PROP_TYPE, AVP_TYPE_NAMED_RESOURCE)
+                    _set_prop(obj, AVP_PROP_RESOURCE_NAME,
+                              registered_shape_name(shapes[i]) or "")
+        except (ValueError, RuntimeError, KeyError) as e:
+            log.error(f"  [named-resource {i:03d}] ERR: {type(e).__name__}: {e}")
+
+    stats.unnamed_skipped += len(classification.unnamed_indices)
+    if classification.unnamed_indices or classification.frag_indices \
+            or classification.named_indices:
+        log.info(f"  Unplaced shapes: {stats.frag_resource_ok} fragment "
+                 f"resource(s), {stats.named_resource_ok} named resource(s), "
+                 f"{stats.unnamed_skipped} unnamed skipped")
 
     return sub_timings
 
@@ -220,6 +336,85 @@ def run_stage_morph(scan, ctx, counters, morph_collection):
              f"{morph_collection.name}")
     if n_skipped:
         log.info(f"  Skipped: {n_skipped} (parent shape not placed)")
+    if n_failed:
+        log.info(f"  Failed:  {n_failed}")
+
+
+def run_stage_fragments(scan, ctx, counters, frag_collection):
+    """Import inline fragment subshapes (SHPFRAGS > SUBSHAPE), Stage 1e.
+
+    Each target reuses its parent shape's placement, like morph targets,
+    and lands in the `<level>_Fragments` collection. Shapes carrying a
+    fragment TYPE keep their inline subshapes unimported - the game
+    resolves the type instead and ignores the subshapes
+    (chnkload.cpp:859-866), so they count as skipped here too. Targets
+    whose parent shape is not placed are skipped.
+    """
+    total_inline = sum(len(sf.subshapes) for sf in scan.shape_frags.values()
+                       if not sf.frag_type_name)
+    if not ctx.import_fragments or frag_collection is None:
+        counters.frag_inline_skipped += total_inline
+        return
+
+    log.info("")
+    log.info(f"--- Stage 1e: Inline Fragments "
+             f"({total_inline} subshape(s) in "
+             f"{sum(1 for sf in scan.shape_frags.values() if sf.subshapes and not sf.frag_type_name)} shape(s)) ---")
+
+    n_ok = 0
+    n_skipped = 0
+    n_failed = 0
+    idx = 0
+    for shp_idx in sorted(scan.shape_frags):
+        sf = scan.shape_frags[shp_idx]
+        if sf.frag_type_name:
+            n_skipped += len(sf.subshapes)
+            continue
+        header = scan.shape_headers[shp_idx] if shp_idx < len(scan.shape_headers) else None
+        placement = None
+        placed_list = scan.id_to_objs.get(header.file_id_num) if header else None
+        if placed_list:
+            placement = placed_list[0]
+        if placement is None:
+            n_skipped += len(sf.subshapes)
+            log.debug(f"  [shape {shp_idx}] skipped {len(sf.subshapes)} fragment "
+                      f"subshape(s): parent shape is not placed in this level")
+            continue
+
+        stem = placement.tag or (header.tag if header else "") or f"shape{shp_idx}"
+        for sub_index, sub in enumerate(sf.subshapes):
+            tag = f"{stem}_frag{sub_index}"
+            oh = replace(placement, tag=tag)
+            try:
+                name = process_shape(sub.shape, oh, idx, ctx, frag_collection)
+            except (ValueError, RuntimeError, KeyError) as e:
+                n_failed += 1
+                log.error(f"  frag {tag}: {type(e).__name__}: {e}")
+                idx += 1
+                continue
+            idx += 1
+            if not name:
+                n_failed += 1
+                continue
+            obj = frag_collection.objects.get(name)
+            if obj is not None:
+                obj["avp_tag"] = tag
+                _set_prop(obj, AVP_PROP_TYPE, AVP_TYPE_FRAGMENT)
+                _set_prop(obj, AVP_PROP_FRAG_PARENT, stem)
+                _set_prop(obj, AVP_PROP_FRAG_INDEX, sub_index)
+                _set_prop(obj, AVP_PROP_FRAG_COUNT, sub.num_fragments)
+                lx, ly, lz = sub.frag_loc
+                ax, ay, az = apply_axis(lx, ly, lz)
+                _set_prop(obj, AVP_PROP_FRAG_LOC,
+                          (ax * ctx.scale, ay * ctx.scale, az * ctx.scale))
+            n_ok += 1
+
+    counters.frag_inline += n_ok
+    counters.frag_inline_skipped += n_skipped + n_failed
+    log.info(f"  Imported {n_ok} inline fragment(s) into "
+             f"{frag_collection.name}")
+    if n_skipped:
+        log.info(f"  Skipped: {n_skipped} (typed parent or parent not placed)")
     if n_failed:
         log.info(f"  Failed:  {n_failed}")
 

@@ -45,6 +45,7 @@ class ShapeGroup:
     polys: bytes | None = None      # SHPPOLYS
     uvcrds: bytes | None = None     # SHPUVCRD
     ext_fl: bytes | None = None     # SHPEXTFL
+    frags: bytes | None = None      # SHPFRAGS
 
 
 @dataclass
@@ -207,6 +208,7 @@ def collect_rebshape(decoded: bytes,
             polys=_first(g.get(Chunk.SHPPOLYS)),
             uvcrds=_first(g.get(Chunk.SHPUVCRD)),
             ext_fl=_first(g.get(Chunk.SHPEXTFL)),
+            frags=_first(g.get(Chunk.SHPFRAGS)),
         )
         for g in raw_groups
     ]

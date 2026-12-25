@@ -23,7 +23,6 @@ def draw_operator_panels(op, layout):
     box.label(text="Geometry", icon='MESH_DATA')
     box.prop(op, "scale")
     box.prop(op, "pivot_mode")
-    box.prop(op, "orphan_mode")
     box.prop(op, "auto_smooth")
     row = box.row()
     row.enabled = op.auto_smooth
@@ -52,6 +51,7 @@ def draw_operator_panels(op, layout):
     box.prop(op, "import_paths")
     box.prop(op, "import_waypoints")
     box.prop(op, "import_morph")
+    box.prop(op, "import_fragments")
     box.prop(op, "import_lights")
 
     box = layout.box()

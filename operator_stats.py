@@ -19,10 +19,11 @@ class ImportStats:
     """Counters for the geometry stage."""
     ok: int = 0
     placements_ok: int = 0      # placements that produced a mesh
-    orphan_ok: int = 0          # orphan shapes that produced a mesh
+    frag_resource_ok: int = 0   # FRGTYPSC-referenced unplaced shapes imported
+    named_resource_ok: int = 0  # other named unplaced shapes imported
     skipped_no_shape: int = 0   # placement references a missing shape_id
     skipped_nogeom: int = 0     # placement's shape has no usable geometry
-    orphan_skipped: int = 0     # orphan shape skipped per orphan_mode
+    unnamed_skipped: int = 0    # unplaced shapes without a runtime name
 
 
 @dataclass
@@ -38,6 +39,8 @@ class ImportCounters:
     waypoints: int = 0          # Alien WAYPOINT navigation volumes
     morph: int = 0              # morph-target meshes imported (Stage 1d)
     morph_skipped: int = 0      # morph targets whose parent is not placed
+    frag_inline: int = 0        # inline SHPFRAGS subshape meshes (Stage 1e)
+    frag_inline_skipped: int = 0  # inline subs skipped (off/typed/unplaced)
     lights: int = 0             # LIGHTSET lights
     anims: int = 0              # OBJTRAK2 level-track animations
     smooth: int = 0             # meshes smoothed by Auto Smooth

@@ -83,11 +83,17 @@ class TestExternalRifRemoved(unittest.TestCase):
         annotations = IMPORT_OT_avp_rif.__annotations__
         self.assertNotIn("ext_rif_strategy", annotations)
         self.assertNotIn("mark_missing_ext", annotations)
+        self.assertNotIn("orphan_mode", annotations)
+        self.assertIn("import_fragments", annotations)
 
     def test_config_has_no_ext_strategy(self):
         self.assertFalse(hasattr(config, "ExtRifStrategy"))
         self.assertFalse(hasattr(config, "EXT_RIF_STRATEGIES"))
         self.assertFalse(hasattr(config, "RIF_ALIASES"))
+        self.assertFalse(hasattr(config, "OrphanMode"))
+        self.assertFalse(hasattr(config, "ORPHAN_MODES"))
+        self.assertIn("fragments", config.COLLECTION_GROUPS)
+        self.assertIn("orphans", config.COLLECTION_GROUPS)
 
     def test_rif_loader_has_no_external_resolution(self):
         self.assertFalse(hasattr(rif_loader, "load_ext_rif"))
@@ -105,9 +111,11 @@ class TestExternalRifRemoved(unittest.TestCase):
                      "mark_missing_ext", "missing_ext_collection",
                      "missing_ext_count", "placeholder_fallback_count",
                      "empty_missing_count", "placeholder_preferred_count",
-                     "ext_miss_logged"):
+                     "ext_miss_logged", "orphan_mode"):
             self.assertNotIn(gone, names)
         self.assertIn("extfl_inline_count", names)
+        self.assertIn("resource_scale", names)
+        self.assertIn("import_fragments", names)
 
     def test_operator_panel_does_not_mention_removed_options(self):
         self.assertNotIn("ext_rif_strategy",

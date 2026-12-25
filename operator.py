@@ -55,9 +55,9 @@ from .ffl_bridge import ensure_textures
 from .rif_loader import load_rif_auto
 from .utils import log, configure_logging
 from .config import (
-    PIVOT_MODES, ORPHAN_MODES,
+    PIVOT_MODES,
     MAT_ROUGHNESS, MAT_SPECULAR,
-    OrphanMode, PivotMode,
+    PivotMode,
 )
 from .collections_util import create_import_collections, apply_auto_smooth
 from .textures import (
@@ -72,6 +72,7 @@ from .operator_ui import draw_operator_panels
 from .summary import print_summary
 from .stages_geometry import (
     run_stage_geometry, run_stage_char_hierarchy, run_stage_morph,
+    run_stage_fragments, classify_unplaced_shapes,
 )
 from .stages_markers import (
     run_stage_lights, run_stage_markers,
@@ -126,14 +127,6 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                     "Rotated only: only re-center objects with non-identity rotation.\n"
                     "None: keep the pivot as stored in the RIF file.\n"
                     "All: re-center every object (debug)")
-    orphan_mode: bpy.props.EnumProperty(
-        name="Orphan Shapes",
-        items=[(m[0], m[1], m[2]) for m in ORPHAN_MODES], default="SKIP",
-        description="What to do with shapes that have no matching OBJHEAD1 "
-                    "(the game does not render them):\n"
-                    "Skip: do not import them (matches game behavior).\n"
-                    "Keep at origin: import them at (0,0,0) for debugging.\n"
-                    "Infer: try to guess their position from nearby objects")
     auto_smooth: bpy.props.BoolProperty(
         name="Auto Smooth", default=True,
         description="After import, apply Auto Smooth to all imported meshes so "
@@ -156,6 +149,15 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                     "their own, so importing them adds hidden duplicates to the "
                     "scene. Turn on when studying door animation or extracting "
                     "the alternate states")
+    import_fragments: bpy.props.BoolProperty(
+        name="Import Fragments", default=True,
+        description="Import inline fragment geometry (SHPFRAGS sub-shapes) "
+                    "of placed shapes as extra meshes in a dedicated "
+                    "Fragments collection, placed like their parent. These are "
+                    "the pieces a destructible object breaks into in-game. "
+                    "Fragment resources referenced by name (FRAGTYPE) and other "
+                    "named unplaced shapes (ammo, pickups) are imported "
+                    "regardless of this option")
 
     # === Materials ======================================================
     import_materials: bpy.props.BoolProperty(
@@ -306,8 +308,8 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         log.info(f"AvP RIF Importer {__version_str__}")
         log.info(f"FILE: {os.path.basename(self.filepath)}")
         log.info(f"Preset={self.preset}")
-        log.info(f"Scale={self.scale}, Orphan={self.orphan_mode}, "
-                 f"Pivot={self.pivot_mode}")
+        log.info(f"Scale={self.scale}, Pivot={self.pivot_mode}, "
+                 f"Fragments={'ON' if self.import_fragments else 'OFF'}")
         log.info(f"Import Materials={'ON' if self.import_materials else 'OFF'}")
         log.info(f"Auto Smooth={'ON' if self.auto_smooth else 'OFF'}"
                  + (f" ({smooth_deg:.1f} deg)" if self.auto_smooth else ""))
@@ -369,11 +371,21 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             self.report({'INFO'}, "Diagnostics complete.")
             return {'FINISHED'}
 
+        classification = classify_unplaced_shapes(scan)
         optional = set()
         if self.import_waypoints:
             optional.add("waypoints")
         if self.import_morph:
             optional.add("morphs")
+        has_inline_frags = self.import_fragments and any(
+            sf.subshapes and not sf.frag_type_name
+            and (scan.shape_headers[i] is not None
+                 and scan.shape_headers[i].file_id_num in scan.id_to_objs)
+            for i, sf in scan.shape_frags.items())
+        if classification.frag_indices or has_inline_frags:
+            optional.add("fragments")
+        if classification.named_indices:
+            optional.add("orphans")
         cols = create_import_collections(base, enable_optional=optional)
         log.info(f"Created collection: {cols['__main__'].name}")
 
@@ -401,7 +413,8 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             pivot_mode=PivotMode(self.pivot_mode),
             use_rotation=_USE_ROTATION,
             clrlookp_table=scan.clrlookp_table,
-            orphan_mode=OrphanMode(self.orphan_mode),
+            resource_scale=self.scale,
+            import_fragments=self.import_fragments,
             placed_positions=scan.placed_positions,
             all_objects=scan.all_obj_headers,
             level_hint=scan.level_name,
@@ -421,7 +434,10 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         }
 
         t = time.perf_counter()
-        sub_timings = run_stage_geometry(scan, ctx, stats, cols["geometry"])
+        sub_timings = run_stage_geometry(
+            scan, ctx, stats, cols["geometry"],
+            frag_collection=cols.get("fragments"),
+            orphan_collection=cols.get("orphans"))
         state["timings"]["Stage 1 Geometry"] = time.perf_counter() - t
         if sub_timings:
             state["timings"]["  1a Parse"] = sub_timings["parse"]
@@ -438,7 +454,13 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             run_stage_morph(scan, ctx, counters, cols["morphs"])
             state["timings"]["Stage 1d Morph"] = time.perf_counter() - t
 
-        if self.auto_smooth and (stats.ok > 0 or counters.morph > 0):
+        if scan.shape_frags:
+            t = time.perf_counter()
+            run_stage_fragments(scan, ctx, counters, cols.get("fragments"))
+            state["timings"]["Stage 1e Frag"] = time.perf_counter() - t
+
+        if self.auto_smooth and (stats.ok > 0 or counters.morph > 0
+                                 or counters.frag_inline > 0):
             log.info("")
             log.info(f"--- Stage 1b: Auto Smooth ({smooth_deg:.1f} deg) ---")
             t = time.perf_counter()
@@ -449,6 +471,10 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             if "morphs" in cols:
                 counters.smooth += apply_auto_smooth(cols["morphs"],
                                                      self.auto_smooth_angle)
+            for extra in ("fragments", "orphans"):
+                if extra in cols:
+                    counters.smooth += apply_auto_smooth(
+                        cols[extra], self.auto_smooth_angle)
             state["timings"]["Stage 1b AutoSmooth"] = time.perf_counter() - t
             log.info(f"Applied Auto Smooth to {counters.smooth} mesh(es)")
 

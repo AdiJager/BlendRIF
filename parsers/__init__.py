@@ -36,6 +36,13 @@ from .waypoints import (
     WaypointLink, Waypoint, ModuleWaypoints,
     parse_waypoint, first_ground_index, split_alien_waypoints,
 )
+from .fragments import (
+    FragSound, FragShapeRef, FragType, FragSubShape, ShpFrags,
+    FragRefResolution, FragTypeResolution,
+    parse_fragtype, parse_shpfrags,
+    registered_shape_name, build_name_registry,
+    resolve_frag_types, build_frag_type_parents,
+)
 
 __all__ = [
     # shapes
@@ -59,4 +66,10 @@ __all__ = [
     # waypoints
     "WaypointLink", "Waypoint", "ModuleWaypoints",
     "parse_waypoint", "first_ground_index", "split_alien_waypoints",
+    # fragments
+    "FragSound", "FragShapeRef", "FragType", "FragSubShape", "ShpFrags",
+    "FragRefResolution", "FragTypeResolution",
+    "parse_fragtype", "parse_shpfrags",
+    "registered_shape_name", "build_name_registry",
+    "resolve_frag_types", "build_frag_type_parents",
 ]

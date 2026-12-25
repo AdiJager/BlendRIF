@@ -59,6 +59,9 @@ class ObjHead:
 class ShpExtFl:
     riff_name: str | None
     bitmaps: dict[int, BitmapEntry]
+    # EXTOBJNM object name; the string starts at payload offset 4
+    # (measured on retail data; the first 4 bytes are not part of it).
+    ext_obj_name: str | None = None
 
 
 def parse_shphead1(data: bytes) -> ShpHead | None:
@@ -135,6 +138,10 @@ def parse_shpextfl(ext_fl_payload: bytes) -> ShpExtFl:
         if cid == Chunk.RIFFNAME:
             result.riff_name = cdata.split(b'\x00')[0].decode(
                 'ascii', errors='replace')
+        elif cid == Chunk.EXTOBJNM:
+            if len(cdata) >= 4:
+                result.ext_obj_name = cdata[4:].split(b'\x00')[0].decode(
+                    'ascii', errors='replace') or None
         elif cid == Chunk.BMPLSTST:
             parsed = parse_bitmap_list(cdata)
             if parsed:

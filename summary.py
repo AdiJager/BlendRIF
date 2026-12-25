@@ -59,12 +59,13 @@ def print_summary(op, scan, state, counters, ctx):
     log.info(f"  Placements in RIF:    {n_placements}")
     log.info(f"  Objects created:      {stats.ok}")
     log.info(f"    from placements:    {stats.placements_ok}")
-    if stats.orphan_ok:
-        log.info(f"    from orphans:       {stats.orphan_ok}")
+    if stats.frag_resource_ok:
+        log.info(f"    fragment resources: {stats.frag_resource_ok}")
+    if stats.named_resource_ok:
+        log.info(f"    named resources:    {stats.named_resource_ok}")
     log.info(f"  Skipped (no shape):   {stats.skipped_no_shape}")
     log.info(f"  Skipped (no geometry): {stats.skipped_nogeom}")
-    log.info(f"  Orphan shapes:        {stats.orphan_skipped}  "
-             f"[mode: {op.orphan_mode}]")
+    log.info(f"  Unnamed unplaced:     {stats.unnamed_skipped} skipped")
 
     log.info(f"  SHPEXTFL (inline):    {ctx.extfl_inline_count}")
     log.info(f"  PLACHIDT:             {scan.n_plach_hit}")
@@ -83,6 +84,14 @@ def print_summary(op, scan, state, counters, ctx):
         log.info(f"  Morph targets:        {counters.morph}"
                  + (f"  [{counters.morph_skipped} skipped: parent not placed]"
                     if counters.morph_skipped else ""))
+    if scan.frag_types or counters.frag_inline or counters.frag_inline_skipped:
+        n_refs = sum(len(r.refs) for r in scan.frag_resolutions)
+        n_unresolved = sum(len(r.unresolved) for r in scan.frag_resolutions)
+        log.info(f"  Fragments:            {n_refs} resolved / "
+                 f"{n_unresolved} unresolved ref(s), "
+                 f"{counters.frag_inline} inline imported"
+                 + (f"  [{counters.frag_inline_skipped} inline skipped]"
+                    if counters.frag_inline_skipped else ""))
     if op.import_waypoints:
         n_ground = sum(g.n_ground for g in scan.waypoint_groups)
         log.info(f"  Waypoints (Alien):    {counters.waypoints} "
@@ -125,4 +134,4 @@ def print_summary(op, scan, state, counters, ctx):
               f"Objects: {stats.ok}, "
               f"Skipped: no_shape={stats.skipped_no_shape}, "
               f"nogeom={stats.skipped_nogeom}, "
-              f"orphans={stats.orphan_skipped}")
+              f"unnamed={stats.unnamed_skipped}")

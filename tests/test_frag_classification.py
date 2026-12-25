@@ -1,0 +1,88 @@
+"""Tests for stages_geometry.classify_unplaced_shapes.
+
+Shapes without a placed object are partitioned deterministically:
+frag-referenced -> fragment resources, other named -> named
+resources, unnamed -> skipped. No user setting is involved.
+"""
+
+from __future__ import annotations
+
+import unittest
+from types import SimpleNamespace
+
+from avp_rif_importer.chunk_ids import Chunk
+from avp_rif_importer.chunks import ShapeGroup
+from avp_rif_importer.parsers.fragments import (
+    FragRefResolution, FragTypeResolution,
+)
+from avp_rif_importer.parsers.shapes import ObjHead, ShpHead
+from avp_rif_importer.stages_geometry import classify_unplaced_shapes
+
+from ._helpers import cstr, make_chunk
+
+
+def _ext_fl(riff: str) -> bytes:
+    return make_chunk(Chunk.RIFFNAME, cstr(riff))
+
+
+def _header(file_id: int) -> ShpHead:
+    return ShpHead(flags=0, lock_user="", file_id_num=file_id,
+                   num_verts=0, num_polys=0, radius=0.0, version_no=0,
+                   num_as_obj=0, obj_names=[], tag="")
+
+
+def _obj(shape_id: int) -> ObjHead:
+    return ObjHead(flags=0x400, pos=(0, 0, 0), quat=(0.0, 0.0, 0.0, 1.0),
+                   index_num=0, shape_id=shape_id, tag="placed")
+
+
+class TestClassifyUnplaced(unittest.TestCase):
+    def _scan(self):
+        shapes = [
+            ShapeGroup(ext_fl=_ext_fl("PlacedExt")),   # 0 placed
+            ShapeGroup(ext_fl=_ext_fl("Glass")),       # 1 frag-referenced
+            ShapeGroup(ext_fl=_ext_fl("Pulrak")),      # 2 named resource
+            ShapeGroup(),                              # 3 unnamed
+            ShapeGroup(ext_fl=_ext_fl("AlsoFrag")),    # 4 frag-referenced
+            ShapeGroup(),                              # 5 placed, no ext
+        ]
+        headers = [_header(100), _header(101), _header(102),
+                   _header(103), _header(104), _header(105)]
+        id_to_objs = {100: [_obj(100)], 105: [_obj(105)]}
+        resolutions = [FragTypeResolution(
+            frag_type_name="GlassFrag",
+            refs=[FragRefResolution(name="Glass", num_fragments=2,
+                                    location=(0, 0, 0), shape_indices=[1]),
+                  FragRefResolution(name="AlsoFrag", num_fragments=1,
+                                    location=(0, 0, 0), shape_indices=[4])],
+            unresolved=[])]
+        return SimpleNamespace(shapes=shapes, shape_headers=headers,
+                               id_to_objs=id_to_objs,
+                               frag_resolutions=resolutions)
+
+    def test_partition(self):
+        cls = classify_unplaced_shapes(self._scan())
+        self.assertEqual(cls.frag_indices, {1, 4})
+        self.assertEqual(cls.named_indices, {2})
+        self.assertEqual(cls.unnamed_indices, {3})
+        self.assertEqual(set(cls.frag_info), {1, 4})
+
+    def test_frag_info_carries_type_and_ref(self):
+        cls = classify_unplaced_shapes(self._scan())
+        type_name, ref = cls.frag_info[1]
+        self.assertEqual(type_name, "GlassFrag")
+        self.assertEqual(ref.num_fragments, 2)
+
+    def test_placed_referenced_shape_not_classified(self):
+        scan = self._scan()
+        scan.frag_resolutions[0].refs.append(FragRefResolution(
+            name="PlacedExt", num_fragments=1, location=(0, 0, 0),
+            shape_indices=[0]))
+        cls = classify_unplaced_shapes(scan)
+        self.assertNotIn(0, cls.frag_indices)
+        self.assertNotIn(0, cls.named_indices)
+        self.assertNotIn(0, cls.unnamed_indices)
+
+
+if __name__ == "__main__":
+    unittest.main()

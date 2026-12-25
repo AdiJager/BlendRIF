@@ -21,6 +21,21 @@ class Chunk:
     SHPUVCRD = "SHPUVCRD"
     SHPEXTFL = "SHPEXTFL"
 
+    # --- fragment system (parsers/fragments.py) ---------------------
+    # A level carries FRAGTYPE chunks in its environment data; each one
+    # names the shapes (mostly shapes without a placed object) that a
+    # destructible object breaks into. A shape, in turn, may carry
+    # SHPFRAGS either naming its fragment type (SHPFRGTP) or embedding
+    # the fragment geometry inline as SUBSHAPE children.
+    FRAGTYPE = "FRAGTYPE"
+    FRGTYPDC = "FRGTYPDC"
+    FRGTYPSC = "FRGTYPSC"
+    FRGSOUND = "FRGSOUND"
+    SHPFRAGS = "SHPFRAGS"
+    SHPFRGTP = "SHPFRGTP"
+    FRAGDATA = "FRAGDATA"
+    FRAGLOCN = "FRAGLOCN"
+
     # --- morph targets (parsers/shapes.py) -----------------------------
     # A REBSHAPE may carry SHPMORPH next to its own geometry. It holds
     # SUBSHAPE children - the "morph target" meshes the game blends to
@@ -41,6 +56,7 @@ class Chunk:
     # --- object placement ---------------------------------------------
     OBJHEAD1 = "OBJHEAD1"
     RIFFNAME = "RIFFNAME"
+    EXTOBJNM = "EXTOBJNM"
 
     # --- markers ------------------------------------------------------
     DUMOBJDT = "DUMOBJDT"

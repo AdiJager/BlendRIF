@@ -39,13 +39,6 @@ MAT_SPECULAR  = 0.0
 # Enums (str subclasses so they compare equal to bpy string values)
 # ---------------------------------------------------------------------------
 
-class OrphanMode(str, Enum):
-    """What to do with shapes that have no matching OBJHEAD1."""
-    SKIP   = "SKIP"
-    ORIGIN = "ORIGIN"
-    INFER  = "INFER"
-
-
 class PivotMode(str, Enum):
     """How to handle object pivots on import."""
     ROTATED_ONLY = "ROTATED_ONLY"
@@ -79,16 +72,6 @@ PIVOT_MODES = [
      "the pivot in the file is clearly wrong."),
 ]
 
-ORPHAN_MODES = [
-    (OrphanMode.SKIP.value, "Skip (like the game)",
-     "Shapes without OBJHEAD1 - the game does not render them "
-     "(fragments / morph targets)"),
-    (OrphanMode.ORIGIN.value, "Keep at (0,0,0)",
-     "Keep all shapes even without position - for debugging"),
-    (OrphanMode.INFER.value, "Try to infer",
-     "Try to match orphan by name or index to the nearest object"),
-]
-
 COLLECTION_GROUPS = {
     "geometry":       "Geometry",
     "dummies":        "Dummies",
@@ -104,10 +87,16 @@ COLLECTION_GROUPS = {
     "waypoints":      "Waypoints",
     # Morph-target geometry (SHPMORPH > SUBSHAPE), opt-in.
     "morphs":         "Morphs",
+    # Fragment resources: shapes without a placed object that a
+    # FRAGTYPE references by name, plus inline SHPFRAGS subshapes.
+    "fragments":      "Fragments",
+    # Remaining named shapes without a placed object (ammo, pickups,
+    # weapons and other runtime resources fetched by name).
+    "orphans":        "OrphanResources",
 }
 
 # Subcollections that are only created when the corresponding feature is
 # enabled (e.g. debug-only groups). Keys match COLLECTION_GROUPS; the
 # value here is the set of keys create_import_collections() skips unless
 # the caller passes them in enable_optional.
-OPTIONAL_COLLECTION_GROUPS = {"waypoints", "morphs"}
+OPTIONAL_COLLECTION_GROUPS = {"waypoints", "morphs", "fragments", "orphans"}

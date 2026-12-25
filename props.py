@@ -44,7 +44,13 @@ AVP_PROP_WP_MAX_EXTENTS    = "avp_wp_max_extents"
 AVP_PROP_WP_LINK_INDICES   = "avp_wp_link_indices"
 AVP_PROP_WP_LINK_FLAGS     = "avp_wp_link_flags"
 
-# --- External-RIF debug marker props ----------------------------------
+# --- Fragment props (SHPFRAGS / FRAGTYPE) -------------------------------
+AVP_PROP_FRAG_TYPE       = "avp_frag_type"
+AVP_PROP_FRAG_COUNT      = "avp_frag_count"
+AVP_PROP_FRAG_LOC        = "avp_frag_loc"
+AVP_PROP_FRAG_PARENT     = "avp_frag_parent"
+AVP_PROP_FRAG_INDEX      = "avp_frag_index"
+AVP_PROP_RESOURCE_NAME   = "avp_resource_name"
 
 # --- Morph target props (SHPMORPH > SUBSHAPE geometry) -----------------
 AVP_PROP_MORPH_PARENT      = "avp_morph_parent"
@@ -61,3 +67,5 @@ AVP_TYPE_PATH          = "path"
 AVP_TYPE_LIGHT         = "light"
 AVP_TYPE_WAYPOINT      = "waypoint"
 AVP_TYPE_MORPH         = "morph"
+AVP_TYPE_FRAGMENT      = "fragment"
+AVP_TYPE_NAMED_RESOURCE = "named_resource"

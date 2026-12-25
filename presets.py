@@ -15,13 +15,14 @@ import math
 
 PRESET_ITEMS = [
     ("DEFAULT", "Default",
-     "Balanced defaults: everything imported, Auto Smooth on, orphans skipped"),
+     "Balanced defaults: everything imported, Auto Smooth on, "
+     "fragment resources and inline fragments imported"),
     ("FAST", "Fast (geometry only)",
-     "Import only geometry - skip materials, markers, lights, animations "
-     "and Auto Smooth"),
+     "Import only geometry - skip materials, markers, lights, animations, "
+     "inline fragments and Auto Smooth"),
     ("DEBUG", "Debug",
-     "Raw import: no auto smooth, orphans kept at origin, no pivot fix, "
-     "no MATCHIMG/CLRLOOKP"),
+     "Raw import: no auto smooth, no pivot fix, "
+     "no MATCHIMG/CLRLOOKP, inline fragments imported"),
 ]
 
 
@@ -48,8 +49,8 @@ def apply_preset(self, context):
         self.cull_backfaces = True
         self.diagnostics_mode = False
         self.import_morph = False
-        self.orphan_mode = "SKIP"
         self.pivot_mode = "ROTATED_ONLY"
+        self.import_fragments = True
     elif p == "FAST":
         self.auto_smooth = False
         self.animate_objects = False
@@ -70,8 +71,8 @@ def apply_preset(self, context):
         self.cull_backfaces = True    # irrelevant when materials off
         self.diagnostics_mode = False
         self.import_morph = False
-        self.orphan_mode = "SKIP"
         self.pivot_mode = "ROTATED_ONLY"
+        self.import_fragments = False
     elif p == "DEBUG":
         self.auto_smooth = False
         self.animate_objects = False
@@ -92,5 +93,5 @@ def apply_preset(self, context):
         self.cull_backfaces = False
         self.diagnostics_mode = False
         self.import_morph = False
-        self.orphan_mode = "ORIGIN"
         self.pivot_mode = "NONE"
+        self.import_fragments = True

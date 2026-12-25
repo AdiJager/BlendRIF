@@ -37,7 +37,7 @@ from mathutils import Vector, Quaternion, Matrix
 from .chunks import ShapeGroup
 from .config import (
     OBJECT_FLAG_PLACED_OBJECT,
-    PivotMode, OrphanMode,
+    PivotMode,
 )
 from .geometry import build_mesh, quat_to_mat, is_identity_quat
 from .utils import sanitize, apply_axis, log
@@ -69,7 +69,14 @@ class ImportContext:
     pivot_mode: PivotMode = PivotMode.ROTATED_ONLY
     use_rotation: bool = True
     clrlookp_table: list | None = None
-    orphan_mode: OrphanMode = OrphanMode.SKIP
+    # Scale for shapes without a placed object (named runtime
+    # resources): the game loads those at the global scale only,
+    # without the level's ENVSDSCL (Projload.cpp:2121-2130). None
+    # falls back to `scale`.
+    resource_scale: float | None = None
+    # Gate for Stage 1e inline fragment meshes (named fragment
+    # resources are imported regardless - they replace lost geometry).
+    import_fragments: bool = True
     placed_positions: dict = field(default_factory=dict)
     all_objects: list = field(default_factory=list)   # list[ObjHead]
     warnings: list = field(default_factory=list)
@@ -92,28 +99,6 @@ class ImportContext:
     character_mode: bool = False
 
 
-def try_infer_position(shape: ShapeGroup, header: ShpHead | None,
-                       all_objects: list[ObjHead], base: str,
-                       idx: int):
-    """Guess a world position for an orphan shape; returns (pos, quat, reason)."""
-    if not header:
-        return None
-    h_tag = header.tag or ""
-    h_names = header.obj_names or []
-    for oname in h_names:
-        for oh in all_objects:
-            if oh.tag and oh.tag.lower() == oname.lower():
-                return (oh.pos, oh.quat, "INFER:name")
-    if h_tag:
-        h_lower = h_tag.lower()
-        for oh in all_objects:
-            if oh.tag:
-                ot = oh.tag.lower()
-                if h_lower in ot or ot in h_lower:
-                    return (oh.pos, oh.quat, "INFER:substr")
-    return None
-
-
 def _resolve_transform(obj: ObjHead | None, header: ShpHead | None,
                        ctx: ImportContext, shape: ShapeGroup, idx: int):
     """Resolve the world transform for a shape; None means skip the shape."""
@@ -132,13 +117,10 @@ def _resolve_transform(obj: ObjHead | None, header: ShpHead | None,
                 quat = hit["orientation"]
         return ox, oy, oz, quat
 
-    if ctx.orphan_mode == OrphanMode.SKIP:
-        return None
-    if ctx.orphan_mode == OrphanMode.INFER and ctx.all_objects:
-        inferred = try_infer_position(shape, header,
-                                      ctx.all_objects, ctx.base, idx)
-        if inferred:
-            return inferred[0][0], inferred[0][1], inferred[0][2], inferred[1]
+    # No associated object: the caller decides the destination
+    # (fragment resource / named resource collections). Geometry stays
+    # in local space at the origin - these are unplaced resources,
+    # not level placements.
     return 0, 0, 0, (0.0, 0.0, 0.0, 1.0)
 
 
@@ -194,6 +176,12 @@ def process_shape(shape: ShapeGroup, obj: ObjHead | None, idx: int,
     char_loc: tuple[float, float, float] | None = None
     char_quat: Quaternion | None = None
 
+    # Unplaced resources use the global-only resource scale (see the
+    # ImportContext field); everything else uses the combined scale.
+    eff_scale = ctx.scale
+    if obj is None and ctx.resource_scale is not None:
+        eff_scale = ctx.resource_scale
+
     if ctx.character_mode and obj is not None:
         # Character RIF: OBJHEAD1.pos / .quat are ABSOLUTE (world) in
         # the RIF, not bone-local. Keep vertices in raw bone-local
@@ -210,7 +198,7 @@ def process_shape(shape: ShapeGroup, obj: ObjHead | None, idx: int,
         #     q_b   = R_axis_quat * q_avp
         def xform(v):
             vx, vy, vz = float(v[0]), float(v[1]), float(v[2])
-            return (vx * ctx.scale, vy * ctx.scale, vz * ctx.scale)
+            return (vx * eff_scale, vy * eff_scale, vz * eff_scale)
 
         do_center = False
 
@@ -234,7 +222,7 @@ def process_shape(shape: ShapeGroup, obj: ObjHead | None, idx: int,
             vy += oy
             vz += oz
             vx, vy, vz = apply_axis(vx, vy, vz)
-            return (vx * ctx.scale, vy * ctx.scale, vz * ctx.scale)
+            return (vx * eff_scale, vy * eff_scale, vz * eff_scale)
 
         do_center = (ctx.pivot_mode == PivotMode.ALL
                      or (ctx.pivot_mode == PivotMode.ROTATED_ONLY

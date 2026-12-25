@@ -53,6 +53,10 @@ from .parsers.bitmaps import parse_bitmap_list, parse_matchimg, parse_clrlookp
 from .parsers.shapes import parse_shphead1, parse_objhead1, parse_shpmorph
 from .parsers.markers import parse_plachidt
 from .parsers.waypoints import parse_waypoint, split_alien_waypoints
+from .parsers.fragments import (
+    parse_fragtype, parse_shpfrags,
+    build_name_registry, resolve_frag_types, build_frag_type_parents,
+)
 from .parsers.char_anim import (
     parse_objchier_tree, CharBone, ObjAllSequences,
 )
@@ -159,6 +163,14 @@ class ScanResult:
     # them. Parsed during the scan; Stage 1d imports them only when the
     # operator's "Import Morph" option is on.
     morph_groups: list = field(default_factory=list)     # list[MorphGroup]
+    # Fragment system: FRAGTYPE types from the environment data, the
+    # parsed SHPFRAGS of each shape that carries one (shape index ->
+    # ShpFrags), the FRGTYPSC resolution against the runtime name
+    # registry, and the type -> parent shapes map (via SHPFRGTP).
+    frag_types: list = field(default_factory=list)       # list[FragType]
+    shape_frags: dict = field(default_factory=dict)      # int -> ShpFrags
+    frag_resolutions: list = field(default_factory=list) # list[FragTypeResolution]
+    frag_type_parents: dict = field(default_factory=dict)  # str -> list[int]
     lightset_list: list = field(default_factory=list)
     # Level track system (doors / lifts / rotating fans / platforms).
     # Raw payloads as returned by find_all_chunks; parsing lives in
@@ -209,6 +221,7 @@ class RifScanner:
         self._scan_specials(decoded, scan, rm)
         self._scan_waypoints(decoded, scan, rm)
         self._scan_morph(decoded, scan, rm)
+        self._scan_fragments(decoded, scan, rm)
         self._scan_tracks(decoded, scan, rm)
         self._scan_char_hierarchy(decoded, scan, rm)
         self._log_scan_summary(scan)
@@ -462,6 +475,39 @@ class RifScanner:
             log.info(f"MORPH: {n_subs} target(s) in "
                      f"{len(scan.morph_groups)} shape(s)")
 
+    def _scan_fragments(self, decoded, scan, resync_max):
+        """Collect FRAGTYPE types and per-shape SHPFRAGS; resolve refs.
+
+        The game reads FRAGTYPE chunks from the environment data and
+        resolves each FRGTYPSC name against the runtime shape registry
+        (Projload.cpp:2770-2774, chnkload.cpp:101-135). Resolution
+        happens here so later stages consume plain shape indices.
+        """
+        for payload in find_all_chunks(decoded, Chunk.FRAGTYPE,
+                                       max_depth=8, resync_max=resync_max):
+            parsed = parse_fragtype(payload)
+            if parsed is not None:
+                scan.frag_types.append(parsed)
+
+        for idx, g in enumerate(scan.shapes):
+            if g.frags is not None:
+                parsed = parse_shpfrags(g.frags)
+                if parsed is not None:
+                    scan.shape_frags[idx] = parsed
+
+        registry = build_name_registry(scan.shapes, scan.shape_headers,
+                                       scan.id_to_objs)
+        scan.frag_resolutions = resolve_frag_types(scan.frag_types, registry)
+        scan.frag_type_parents = build_frag_type_parents(scan.shape_frags)
+
+        n_refs = sum(len(r.refs) for r in scan.frag_resolutions)
+        n_unresolved = sum(len(r.unresolved) for r in scan.frag_resolutions)
+        n_typed = sum(1 for sf in scan.shape_frags.values() if sf.frag_type_name)
+        n_inline_subs = sum(len(sf.subshapes) for sf in scan.shape_frags.values())
+        log.info(f"FRAG: {len(scan.frag_types)} type(s), {n_refs} resolved ref(s), "
+                 f"{n_unresolved} unresolved; {len(scan.shape_frags)} shape(s) "
+                 f"with SHPFRAGS ({n_typed} typed, {n_inline_subs} inline subshape(s))")
+
     def _scan_tracks(self, decoded, scan, resync_max):
         """Collect LIGHTSET and OBJTRAK2 chunk payloads."""
         # OBJTRAK2 is the level-track system (doors, rotators, lifts,
@@ -539,6 +585,15 @@ class RifScanner:
             n_sub = sum(len(g.subs) for g in scan.morph_groups)
             log.info(f"  Morph:     {n_sub} target(s) in "
                      f"{len(scan.morph_groups)} shape(s)")
+        if scan.frag_types or scan.shape_frags:
+            n_refs = sum(len(r.refs) for r in scan.frag_resolutions)
+            n_unresolved = sum(len(r.unresolved) for r in scan.frag_resolutions)
+            n_typed = sum(1 for sf in scan.shape_frags.values() if sf.frag_type_name)
+            n_inline_subs = sum(len(sf.subshapes)
+                                for sf in scan.shape_frags.values())
+            log.info(f"  Frag:      {len(scan.frag_types)} type(s), "
+                     f"{n_refs} resolved / {n_unresolved} unresolved ref(s); "
+                     f"{n_typed} typed shape(s), {n_inline_subs} inline subshape(s)")
         if scan.char_bones:
             log.info(f"  Char:      bones={len(scan.char_bones)}  "
                      f"anim_sets={len(scan.char_anims)}  "
