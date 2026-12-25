@@ -23,7 +23,6 @@ def draw_operator_panels(op, layout):
     box.label(text="Geometry", icon='MESH_DATA')
     box.prop(op, "scale")
     box.prop(op, "pivot_mode")
-    box.prop(op, "ext_rif_strategy")
     box.prop(op, "orphan_mode")
     box.prop(op, "auto_smooth")
     row = box.row()
@@ -67,4 +66,3 @@ def draw_operator_panels(op, layout):
     box = layout.box()
     box.label(text="Debug", icon='CONSOLE')
     box.prop(op, "diagnostics_mode")
-    box.prop(op, "mark_missing_ext")

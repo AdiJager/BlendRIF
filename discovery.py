@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 AdiJager
 
-"""Locate shape_rifs/ and fastfile/_ffl_unpacked/ relative to a selected RIF.
+"""Locate fastfile/_ffl_unpacked/ relative to a selected RIF.
 
-The two directories live either next to the selected RIF or up to
-_LEVELS_UP levels above it; the first existing candidate per subpath
-wins. A fallback also checks <textures_root_parent>/shape_rifs to
-cover RIFs that live deep inside fastfile/_ffl_unpacked/<level>/...
+This is the only directory the importer needs next to the game files:
+textures are extracted from the FFL archives there. Shape geometry
+always comes from the RIF being imported (REBSHAPE carries it inline),
+so no shape_rifs/ directory is searched any more.
 """
 
 from __future__ import annotations
@@ -15,14 +15,13 @@ import os
 from dataclasses import dataclass
 
 
-# Base directory + 4 parents -> 5 candidates per subpath.
+# Base directory + 4 parents -> 5 candidates.
 _LEVELS_UP = 4
 
 
 @dataclass(frozen=True)
 class DiscoveredPaths:
-    """Result of discover_paths(): the two directories, or None if absent."""
-    shape_rifs: str | None
+    """Result of discover_paths(): the textures directory, or None if absent."""
     textures: str | None
 
 
@@ -46,18 +45,8 @@ def _first_existing(paths):
 
 
 def discover_paths(rif_path: str) -> DiscoveredPaths:
-    """Find shape_rifs and fastfile/_ffl_unpacked relative to a RIF file."""
+    """Find fastfile/_ffl_unpacked relative to a RIF file."""
     base = os.path.dirname(os.path.abspath(rif_path))
-
-    shape_rifs = _first_existing(_candidates(base, ("shape_rifs",)))
     textures = _first_existing(
         _candidates(base, ("fastfile", "_ffl_unpacked")))
-
-    # Fallback: shape_rifs sitting next to the textures root's parent.
-    if shape_rifs is None and textures is not None:
-        root = os.path.dirname(os.path.dirname(textures))
-        candidate = os.path.join(root, "shape_rifs")
-        if os.path.isdir(candidate):
-            shape_rifs = candidate
-
-    return DiscoveredPaths(shape_rifs=shape_rifs, textures=textures)
+    return DiscoveredPaths(textures=textures)

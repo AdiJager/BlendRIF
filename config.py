@@ -35,33 +35,6 @@ MAGENTA = (1.0, 0.0, 1.0, 1.0)
 MAT_ROUGHNESS = 1.0
 MAT_SPECULAR  = 0.0
 
-RIF_ALIASES = {
-    "Pack":            ["Medbox01", "Medbox", "MedicalBox", "MedPack", "Medkit"],
-    "Pulrak":          ["Pulam", "Pulse", "PulseRifle", "PulseAmmo"],
-    "Smrtammo":        ["Smrtam01"],
-    "Miniammo":        ["Miniamo"],
-    "Grenammo":        ["grenam01"],
-    "Armour7":         ["Armour01", "acarmr"],
-    "Missammo":        ["missile"],
-    "Dropship":        ["dropshiplowpoly"],
-    "Secdesk":         ["desk1"],
-    "Heater":          ["heater1"],
-    "Spaceship bulb":  ["bulb"],
-    "Cylinder":        ["ncylinder"],
-    "Drum":            ["ndrum", "cdrum", "bdrum"],
-    "Tupbox":          ["ntupbox", "fntupbox"],
-    "Cup":             ["ncup", "fncup"],
-    "Monitor":         ["almonitor", "almonitor2", "almonitor3",
-                        "almonitor4", "almonitor5"],
-    # Flamethrower ammo canister. FLAM01 is the correct file but was
-    # authored at a different scale than the level's placeholder copy;
-    # with ExtRif=AUTO the strategy picks whichever has more verts, which
-    # may or may not be the placeholder. Switch to "Prefer placeholder"
-    # if the imported object looks wrong-scaled.
-    "Flmeammo":        ["flam01"],
-}
-
-
 # ---------------------------------------------------------------------------
 # Enums (str subclasses so they compare equal to bpy string values)
 # ---------------------------------------------------------------------------
@@ -78,13 +51,6 @@ class PivotMode(str, Enum):
     ROTATED_ONLY = "ROTATED_ONLY"
     NONE         = "NONE"
     ALL          = "ALL"
-
-
-class ExtRifStrategy(str, Enum):
-    """How to choose between placeholder and external SHPEXTFL shape."""
-    AUTO               = "auto"
-    PREFER_EXT         = "prefer_ext"
-    PREFER_PLACEHOLDER = "prefer_placeholder"
 
 
 # ---------------------------------------------------------------------------
@@ -113,12 +79,6 @@ PIVOT_MODES = [
      "the pivot in the file is clearly wrong."),
 ]
 
-EXT_RIF_STRATEGIES = [
-    (ExtRifStrategy.AUTO.value, "Auto", ""),
-    (ExtRifStrategy.PREFER_EXT.value, "Prefer ext", ""),
-    (ExtRifStrategy.PREFER_PLACEHOLDER.value, "Prefer placeholder", ""),
-]
-
 ORPHAN_MODES = [
     (OrphanMode.SKIP.value, "Skip (like the game)",
      "Shapes without OBJHEAD1 - the game does not render them "
@@ -144,12 +104,10 @@ COLLECTION_GROUPS = {
     "waypoints":      "Waypoints",
     # Morph-target geometry (SHPMORPH > SUBSHAPE), opt-in.
     "morphs":         "Morphs",
-    # Debug aid: empty markers at pivots of unresolved SHPEXTFL refs.
-    "missing_ext":    "MissingExtRif",
 }
 
 # Subcollections that are only created when the corresponding feature is
 # enabled (e.g. debug-only groups). Keys match COLLECTION_GROUPS; the
 # value here is the set of keys create_import_collections() skips unless
 # the caller passes them in enable_optional.
-OPTIONAL_COLLECTION_GROUPS = {"missing_ext", "waypoints", "morphs"}
+OPTIONAL_COLLECTION_GROUPS = {"waypoints", "morphs"}

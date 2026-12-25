@@ -21,7 +21,7 @@ PRESET_ITEMS = [
      "and Auto Smooth"),
     ("DEBUG", "Debug",
      "Raw import: no auto smooth, orphans kept at origin, no pivot fix, "
-     "no MATCHIMG/CLRLOOKP, missing SHPEXTFL marked with empties"),
+     "no MATCHIMG/CLRLOOKP"),
 ]
 
 
@@ -47,11 +47,9 @@ def apply_preset(self, context):
         self.use_clrlookp = True
         self.cull_backfaces = True
         self.diagnostics_mode = False
-        self.mark_missing_ext = False
         self.import_morph = False
         self.orphan_mode = "SKIP"
         self.pivot_mode = "ROTATED_ONLY"
-        self.ext_rif_strategy = "auto"
     elif p == "FAST":
         self.auto_smooth = False
         self.animate_objects = False
@@ -71,11 +69,9 @@ def apply_preset(self, context):
         self.use_clrlookp = False
         self.cull_backfaces = True    # irrelevant when materials off
         self.diagnostics_mode = False
-        self.mark_missing_ext = False
         self.import_morph = False
         self.orphan_mode = "SKIP"
         self.pivot_mode = "ROTATED_ONLY"
-        self.ext_rif_strategy = "auto"
     elif p == "DEBUG":
         self.auto_smooth = False
         self.animate_objects = False
@@ -95,8 +91,6 @@ def apply_preset(self, context):
         self.use_clrlookp = False
         self.cull_backfaces = False
         self.diagnostics_mode = False
-        self.mark_missing_ext = True
         self.import_morph = False
         self.orphan_mode = "ORIGIN"
         self.pivot_mode = "NONE"
-        self.ext_rif_strategy = "auto"

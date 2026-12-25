@@ -52,12 +52,12 @@ import bpy
 from ._version import __version_str__
 from .discovery import discover_paths
 from .ffl_bridge import ensure_textures
-from .rif_loader import load_rif_auto, build_rif_index
+from .rif_loader import load_rif_auto
 from .utils import log, configure_logging
 from .config import (
-    PIVOT_MODES, EXT_RIF_STRATEGIES, ORPHAN_MODES,
+    PIVOT_MODES, ORPHAN_MODES,
     MAT_ROUGHNESS, MAT_SPECULAR,
-    OrphanMode, PivotMode, ExtRifStrategy,
+    OrphanMode, PivotMode,
 )
 from .collections_util import create_import_collections, apply_auto_smooth
 from .textures import (
@@ -126,14 +126,6 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                     "Rotated only: only re-center objects with non-identity rotation.\n"
                     "None: keep the pivot as stored in the RIF file.\n"
                     "All: re-center every object (debug)")
-    ext_rif_strategy: bpy.props.EnumProperty(
-        name="External RIF",
-        items=[(m[0], m[1], m[2]) for m in EXT_RIF_STRATEGIES], default="auto",
-        description="How to choose between the placeholder shape inside this RIF "
-                    "and a shape from an external RIF referenced by SHPEXTFL.\n"
-                    "Auto: pick whichever has more vertices.\n"
-                    "Prefer ext: always use the external shape.\n"
-                    "Prefer placeholder: always use the placeholder")
     orphan_mode: bpy.props.EnumProperty(
         name="Orphan Shapes",
         items=[(m[0], m[1], m[2]) for m in ORPHAN_MODES], default="SKIP",
@@ -280,16 +272,6 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         description="Only parse and log the structure of the RIF - do not create "
                     "any Blender data. Also disables chunk-stream resync so that "
                     "unexpected separators are reported rather than hidden")
-    mark_missing_ext: bpy.props.BoolProperty(
-        name="Mark Missing SHPEXTFL", default=False,
-        description="Create an empty marker at the position of every SHPEXTFL "
-                    "reference that could not be resolved to an external RIF. "
-                    "Markers go into a dedicated '<level>_MissingExtRif' "
-                    "subcollection so they can be hidden with one click. Useful "
-                    "for finding the spot in-game and checking what the level "
-                    "originally had there. The subcollection is only created "
-                    "when this option is enabled")
-
     def draw(self, context):
         """Delegate UI drawing to operator_ui.draw_operator_panels."""
         draw_operator_panels(self, self.layout)
@@ -335,8 +317,6 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         log.info(f"Extract FFL: {'ON' if self.extract_ffl else 'OFF'}")
         log.info(f"Import Morph: {'ON' if self.import_morph else 'OFF'}")
         log.info(f"Diagnostics: {'ON' if self.diagnostics_mode else 'OFF'}")
-        log.info(f"Mark Missing SHPEXTFL: "
-                 f"{'ON' if self.mark_missing_ext else 'OFF'}")
         log.info("=" * 70)
 
         try:
@@ -358,7 +338,6 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         log.info(f"FFL extract: {ffl_result.status} - {ffl_result.message}")
 
         discovered = discover_paths(self.filepath)
-        log.info(f"Shape RIFs: {discovered.shape_rifs or '(not found)'}")
         log.info(f"Textures:   {discovered.textures or '(not found)'}")
 
         decoded = load_rif_auto(raw, verbose=True)
@@ -390,7 +369,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             self.report({'INFO'}, "Diagnostics complete.")
             return {'FINISHED'}
 
-        optional = {"missing_ext"} if self.mark_missing_ext else set()
+        optional = set()
         if self.import_waypoints:
             optional.add("waypoints")
         if self.import_morph:
@@ -414,31 +393,12 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             tex_idx = TextureIndex()
             log.info("Textures: (skipped - no _ffl_unpacked directory found)")
 
-        rif_dirs: list[str] = []
-        if discovered.shape_rifs:
-            rif_dirs.append(discovered.shape_rifs)
-        rif_dirs.append(os.path.dirname(os.path.abspath(self.filepath)))
-        seen_dirs: set[str] = set()
-        rif_dirs = [d for d in rif_dirs
-                    if not (d in seen_dirs or seen_dirs.add(d))]
-        t = time.perf_counter()
-        rif_index = build_rif_index(rif_dirs)
-        dt_idx = time.perf_counter() - t
-        log.info(f"RIF index: {len(rif_index)} file(s) "
-                 f"from {len(rif_dirs)} dir(s) ({dt_idx*1000:.0f} ms)")
-        for d in rif_dirs:
-            log.info(f"  + {d}")
-
-        ext_stats = {"with_extfl": 0, "resolved": 0}
-
         ctx = ImportContext(
             base=base, scale=scale,
             bmp_names=scan.bmp_names, tex_idx=tex_idx,
             uv_int16_mode=_UV_INT16,
             mat_cache={}, matchimg_index=scan.matchimg_index,
-            rif_index=rif_index, ext_cache={}, ext_stats=ext_stats,
             pivot_mode=PivotMode(self.pivot_mode),
-            ext_strategy=ExtRifStrategy(self.ext_rif_strategy),
             use_rotation=_USE_ROTATION,
             clrlookp_table=scan.clrlookp_table,
             orphan_mode=OrphanMode(self.orphan_mode),
@@ -448,8 +408,6 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             import_materials=self.import_materials,
             cull_backfaces=self.cull_backfaces,
             tex_stats=tex_stats,
-            mark_missing_ext=self.mark_missing_ext,
-            missing_ext_collection=cols.get("missing_ext"),
             character_mode=bool(scan.char_bones),
         )
 
@@ -458,7 +416,6 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         state = {
             "cols": cols,
             "stats": stats,
-            "ext_stats": ext_stats,
             "tex_stats": tex_stats,
             "timings": {},
         }

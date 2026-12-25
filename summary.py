@@ -45,7 +45,6 @@ def report_textures(tex_stats, import_materials: bool) -> None:
 def print_summary(op, scan, state, counters, ctx):
     """Log the final multi-line summary and report warnings / info."""
     stats = state["stats"]
-    ext_stats = state["ext_stats"]
     timings = state["timings"]
     smooth_deg = math.degrees(op.auto_smooth_angle)
 
@@ -67,19 +66,7 @@ def print_summary(op, scan, state, counters, ctx):
     log.info(f"  Orphan shapes:        {stats.orphan_skipped}  "
              f"[mode: {op.orphan_mode}]")
 
-    total_ext = ext_stats['with_extfl']
-    n_ok = ext_stats['resolved']
-    n_pref = ctx.placeholder_preferred_count
-    n_miss = ctx.placeholder_fallback_count + ctx.empty_missing_count
-    breakdown = f"OK: {n_ok}"
-    if n_pref:
-        breakdown += f", placeholder-preferred: {n_pref}"
-    if n_miss:
-        breakdown += f", unresolved: {n_miss}"
-    log.info(f"  SHPEXTFL:             {total_ext} ({breakdown})")
-
-    if op.mark_missing_ext:
-        log.info(f"  Missing SHPEXTFL marks: {ctx.missing_ext_count}")
+    log.info(f"  SHPEXTFL (inline):    {ctx.extfl_inline_count}")
     log.info(f"  PLACHIDT:             {scan.n_plach_hit}")
     log.info(f"  Import Materials:     "
              f"{'ON' if op.import_materials else 'OFF'}")
