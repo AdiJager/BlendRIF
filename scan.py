@@ -44,7 +44,7 @@ from dataclasses import dataclass, field
 
 from .chunks import (
     parse_chunks, find_all_chunks, walk_chunks,
-    collect_rebshape, collect_rbobject,
+    collect_rebshape, collect_rbobject, parse_avpstrat,
 )
 from .chunk_ids import Chunk
 from .config import PICKUP_IOT_TYPES, STRAT_NEW_SIMPLE_OBJECT
@@ -58,6 +58,7 @@ from .parsers.fragments import (
     parse_fragtype, parse_shpfrags,
     build_name_registry, resolve_frag_types, build_frag_type_parents,
 )
+from .parsers.strategies import parse_strategy_switch, parse_vobjprop
 from .parsers.char_anim import (
     parse_objchier_tree, CharBone, ObjAllSequences,
 )
@@ -97,6 +98,19 @@ def _find_level_name(decoded: bytes, resync_max: int) -> str | None:
         return None
 
     return _walk(decoded, 0)
+
+
+@dataclass
+class VirtualObject:
+    """One SPECLOBJ > VIOBJECT record: VOBJPROP + parsed AVPSTRAT.
+
+    `strategy` holds the parsed switch/death-volume dataclass when the
+    strategy is one of those (52/59/61/66/68/77), else None; the raw
+    strategy id is kept either way for later stages/tasks.
+    """
+    props: object                 # VirtualObjectProps
+    strategy_type: int | None
+    strategy: object | None = None  # parsed switch/death strategy
 
 
 @dataclass
@@ -145,6 +159,10 @@ class ScanResult:
     # Placement index (into all_obj_headers) -> IOT type, for placements
     # whose AVPSTRAT is StratNewSimpleObject with a pickup IOT type.
     pickup_types: dict = field(default_factory=dict)    # int -> int
+    # Placement index -> parsed switch/death-volume strategy (T1 parsers).
+    switch_info: dict = field(default_factory=dict)     # int -> strategy dataclass
+    # Virtual objects (SPECLOBJ > VIOBJECT) with their strategies.
+    virtual_objects: list = field(default_factory=list)  # list[VirtualObject]
     # Multi-map, one entry per unique shape_id, each holding every
     # ObjHead that references it. All placements are preserved.
     id_to_objs: dict = field(default_factory=dict)      # int -> list[ObjHead]
@@ -324,6 +342,10 @@ class RifScanner:
             if (og.avpstrat_strategy == STRAT_NEW_SIMPLE_OBJECT
                     and og.avpstrat_type in PICKUP_IOT_TYPES):
                 scan.pickup_types[len(scan.all_obj_headers) - 1] = og.avpstrat_type
+            if og.avpstrat is not None:
+                parsed_switch = parse_strategy_switch(og.avpstrat)
+                if parsed_switch is not None:
+                    scan.switch_info[len(scan.all_obj_headers) - 1] = parsed_switch
             if oh.shape_id >= 0:
                 scan.id_to_objs.setdefault(oh.shape_id, []).append(oh)
             if oh.tag:
@@ -356,7 +378,8 @@ class RifScanner:
         log.info(f"PLACHIDT: {scan.n_plach_hit} record(s)")
 
     def _scan_specials(self, decoded, scan, resync_max):
-        """Collect AVPGENER / SOUNDOB2 / AVPSTART / CAMORIGN / AVPPATH2."""
+        """Collect AVPGENER / SOUNDOB2 / AVPSTART / CAMORIGN / AVPPATH2
+        and virtual objects (VIOBJECT with VOBJPROP + AVPSTRAT)."""
         for so in find_all_chunks(decoded, Chunk.SPECLOBJ, max_depth=8,
                                   resync_max=resync_max):
             sub = parse_chunks(so, quiet=True)
@@ -373,12 +396,43 @@ class RifScanner:
                     scan.camorign_list.append(cdata)
                 elif cid == Chunk.AVPPATH2:
                     scan.path_list.append(cdata)
+                elif cid == Chunk.VIOBJECT:
+                    vo = self._parse_virtual_object(cdata)
+                    if vo is not None:
+                        scan.virtual_objects.append(vo)
 
         log.info(f"AVPGENER: {len(scan.avpgener_list)}, "
                  f"SOUNDOB2: {len(scan.sound_list)}")
         log.info(f"AVPSTART: {len(scan.pstart_list)}, "
                  f"CAMORIGN: {len(scan.camorign_list)}, "
-                 f"AVPPATH2: {len(scan.path_list)}")
+                 f"AVPPATH2: {len(scan.path_list)}, "
+                 f"VIOBJECT: {len(scan.virtual_objects)}")
+
+    @staticmethod
+    def _parse_virtual_object(payload: bytes) -> VirtualObject | None:
+        """One VIOBJECT payload: VOBJPROP + optional AVPSTRAT.
+
+        Mirrors DealWithExternalObjectStategies: a virtual object
+        without VOBJPROP is skipped; the strategy is parsed when it
+        is a switch/death-volume strategy (others keep only the id
+        for the future VIOBJECT task).
+        """
+        children = parse_chunks(payload, quiet=True)
+        if children is None:
+            return None
+        props = None
+        strategy_type = None
+        strategy = None
+        for cid, cdata in children:
+            if cid == Chunk.VOBJPROP:
+                props = parse_vobjprop(cdata)
+            elif cid == Chunk.AVPSTRAT:
+                strategy_type, _iot = parse_avpstrat(cdata)
+                strategy = parse_strategy_switch(cdata)
+        if props is None:
+            return None
+        return VirtualObject(props=props, strategy_type=strategy_type,
+                             strategy=strategy)
 
     def _scan_waypoints(self, decoded, scan, resync_max):
         """Collect the Alien WAYPOINT chunk of every AI module.
@@ -601,6 +655,12 @@ class RifScanner:
             log.info(f"  Frag:      {len(scan.frag_types)} type(s), "
                      f"{n_refs} resolved / {n_unresolved} unresolved ref(s); "
                      f"{n_typed} typed shape(s), {n_inline_subs} inline subshape(s)")
+        if scan.switch_info or scan.virtual_objects:
+            n_sw_virtual = sum(1 for v in scan.virtual_objects
+                               if v.strategy is not None)
+            log.info(f"  Switches:  {len(scan.switch_info)} placed, "
+                     f"{len(scan.virtual_objects)} virtual "
+                     f"({n_sw_virtual} switch/death)")
         if scan.char_bones:
             log.info(f"  Char:      bones={len(scan.char_bones)}  "
                      f"anim_sets={len(scan.char_anims)}  "

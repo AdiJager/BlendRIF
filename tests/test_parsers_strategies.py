@@ -9,11 +9,15 @@ from __future__ import annotations
 import struct
 import unittest
 
+from avp_rif_importer.chunk_ids import Chunk
 from avp_rif_importer.parsers.strategies import (
     AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MultiSwitch, SwitchDoor,
     parse_areaswitch, parse_binswitch, parse_deathvolume, parse_linkswitch,
     parse_multiswitch, parse_strategy_switch, parse_switchdoor,
+    parse_vobjprop,
 )
+
+from ._helpers import cstr, make_chunk, pad4
 
 UPDATED = -2147483648  # 0x80000000 as signed int32
 
@@ -136,6 +140,43 @@ class TestDispatch(unittest.TestCase):
 
     def test_garbage_none(self):
         self.assertIsNone(parse_strategy_switch(b"\xff" * 64))
+
+
+def _vobjprop(name="KillZone1", loc=(1, 2, 3), size=1000, oid=(11, 22)):
+    payload = struct.pack("<iiii", *loc, size) + pad4(cstr(name)) \
+        + struct.pack("<iiii", oid[0], oid[1], 0, 0)
+    return payload
+
+
+class TestParseVobjProp(unittest.TestCase):
+    def test_fields(self):
+        p = parse_vobjprop(_vobjprop())
+        self.assertIsNotNone(p)
+        self.assertEqual(p.location, (1, 2, 3))
+        self.assertEqual(p.size, 1000)
+        self.assertEqual(p.name, "KillZone1")
+        self.assertEqual(p.id, (11, 22))
+
+    def test_short_returns_none(self):
+        self.assertIsNone(parse_vobjprop(b"\x00" * 8))
+
+
+class TestScanVirtualObjects(unittest.TestCase):
+    def test_viobject_in_scan(self):
+        from avp_rif_importer.scan import RifScanner
+
+        strat = _payload(77, [-5, 0, -6, 50, 200, 60, 3, 25, 0])
+        viobject = make_chunk(Chunk.VIOBJECT,
+                              make_chunk(Chunk.VOBJPROP, _vobjprop())
+                              + make_chunk(Chunk.AVPSTRAT, strat))
+        decoded = make_chunk(Chunk.SPECLOBJ, viobject)
+        scan = RifScanner(fallback_level_name="synthetic").scan(decoded)
+        self.assertEqual(len(scan.virtual_objects), 1)
+        vo = scan.virtual_objects[0]
+        self.assertEqual(vo.props.name, "KillZone1")
+        self.assertEqual(vo.strategy_type, 77)
+        self.assertIsInstance(vo.strategy, DeathVolume)
+        self.assertEqual(vo.strategy.damage, 25)
 
 
 if __name__ == "__main__":

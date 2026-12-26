@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 
 from ..chunks import parse_avpstrat
 from ..utils import log
+from .fragments import _align4, _strz
 
 # Strategy ids (Strachnk.hpp:10-35).
 STRAT_BIN_SWITCH = 52
@@ -279,6 +280,35 @@ _SWITCH_PARSERS = {
     STRAT_AREA_SWITCH: parse_areaswitch,
     STRAT_DEATH_VOLUME: parse_deathvolume,
 }
+
+
+@dataclass
+class VirtualObjectProps:
+    """VOBJPROP payload of a virtual object (SPECLOBJ > VIOBJECT).
+
+    Layout (STRACHNK.CPP:362-382): location 3xi32, size i32, name
+    (NUL-terminated, padded to 4), ObjectID (2xi32), pads.
+    """
+    location: tuple[int, int, int]
+    size: int
+    name: str
+    id: tuple[int, int]
+
+
+def parse_vobjprop(data: bytes) -> VirtualObjectProps | None:
+    """Parse one VOBJPROP payload; None when malformed or nameless."""
+    if len(data) < 16:
+        return None
+    head = _ints(data, 0, 4)
+    if head is None:
+        return None
+    name, off = _strz(data, 16)
+    off = _align4(off)
+    vals = _ints(data, off, 2)
+    if vals is None:
+        return None
+    return VirtualObjectProps(location=(head[0], head[1], head[2]),
+                              size=head[3], name=name, id=(vals[0], vals[1]))
 
 
 def parse_strategy_switch(data: bytes):

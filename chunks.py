@@ -56,6 +56,7 @@ class ObjectGroup:
     # payload offset 8, IOT type at offset 20 (see parse_avpstrat).
     avpstrat_strategy: int | None = None
     avpstrat_type: int | None = None
+    avpstrat: bytes | None = None       # raw AVPSTRAT payload
 
 
 def parse_avpstrat(payload: bytes) -> tuple[int | None, int | None]:
@@ -235,13 +236,14 @@ def collect_rebshape(decoded: bytes,
     ]
 
 
-def _avpstrat_fields(group: dict) -> tuple[int | None, int | None]:
-    """(strategy, iot_type) from OBJPRJDT > AVPSTRAT of one RBOBJECT."""
+def _avpstrat_fields(group: dict) -> tuple[int | None, int | None, bytes | None]:
+    """(strategy, iot_type, payload) from OBJPRJDT > AVPSTRAT."""
     for pd in group.get(Chunk.OBJPRJDT) or []:
         for cid, cdata in parse_chunks(pd, quiet=True) or []:
             if cid == Chunk.AVPSTRAT:
-                return parse_avpstrat(cdata)
-    return None, None
+                strategy, iot_type = parse_avpstrat(cdata)
+                return strategy, iot_type, cdata
+    return None, None, None
 
 
 def collect_rbobject(decoded: bytes,
@@ -252,8 +254,9 @@ def collect_rbobject(decoded: bytes,
                              resync_max=resync_max)
     out: list[ObjectGroup] = []
     for g in raw_groups:
-        strategy, iot_type = _avpstrat_fields(g)
+        strategy, iot_type, payload = _avpstrat_fields(g)
         out.append(ObjectGroup(head=_first(g.get(Chunk.OBJHEAD1)),
                                avpstrat_strategy=strategy,
-                               avpstrat_type=iot_type))
+                               avpstrat_type=iot_type,
+                               avpstrat=payload))
     return out

@@ -59,6 +59,8 @@ class Chunk:
     EXTOBJNM = "EXTOBJNM"
     OBJPRJDT = "OBJPRJDT"
     AVPSTRAT = "AVPSTRAT"
+    VIOBJECT = "VIOBJECT"
+    VOBJPROP = "VOBJPROP"
 
     # --- markers ------------------------------------------------------
     DUMOBJDT = "DUMOBJDT"
