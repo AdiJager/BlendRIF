@@ -74,9 +74,10 @@ from .stages_geometry import (
     run_stage_geometry, run_stage_char_hierarchy, run_stage_morph,
     run_stage_fragments, classify_unplaced_shapes,
 )
+from .parsers.strategies import DeathVolume
 from .stages_markers import (
-    run_stage_lights, run_stage_markers,
-    StageLightsConfig, StageMarkersConfig,
+    run_stage_lights, run_stage_markers, run_stage_virtual,
+    StageLightsConfig, StageMarkersConfig, StageVirtualConfig,
 )
 from .stages_animation import (
     run_stage_level_animations, run_stage_char_animations,
@@ -150,6 +151,17 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                     "their own, so importing them adds hidden duplicates to the "
                     "scene. Turn on when studying door animation or extracting "
                     "the alternate states")
+    import_switches: bpy.props.BoolProperty(
+        name="Import Switches", default=False,
+        description="Import switch objects: placed switch meshes are routed "
+                    "to the Switches collection with their strategy properties, "
+                    "and virtual switches (SPECLOBJ) become empties - area "
+                    "switches as trigger-volume boxes. Off by default")
+    import_kill_zones: bpy.props.BoolProperty(
+        name="Import Kill Zones", default=False,
+        description="Import death volumes as box empties in a dedicated "
+                    "KillZones collection, sized from the volume in the data. "
+                    "Off by default")
     import_fragments: bpy.props.BoolProperty(
         name="Import Fragments", default=False,
         description="Import inline fragment geometry (SHPFRAGS sub-shapes) "
@@ -390,7 +402,14 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         if not scan.char_bones:
             # Geometry split subcollections (character imports keep
             # bones directly in Geometry for Stage 1c / char_baker).
-            optional.update({"modules", "doors", "pickups", "shapes"})
+            optional.update({"modules", "doors", "pickups", "shapes",
+                             "switches"})
+        has_killzones = (
+            any(isinstance(p, DeathVolume) for p in scan.switch_info.values())
+            or any(isinstance(v.strategy, DeathVolume)
+                   for v in scan.virtual_objects))
+        if self.import_kill_zones and has_killzones:
+            optional.add("kill_zones")
         cols = create_import_collections(base, enable_optional=optional)
         log.info(f"Created collection: {cols['__main__'].name}")
 
@@ -420,6 +439,8 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             clrlookp_table=scan.clrlookp_table,
             resource_scale=self.scale,
             import_fragments=self.import_fragments,
+            import_switches=self.import_switches,
+            import_kill_zones=self.import_kill_zones,
             placed_positions=scan.placed_positions,
             all_objects=scan.all_obj_headers,
             level_hint=scan.level_name,
@@ -446,7 +467,9 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             modules_collection=cols.get("modules"),
             doors_collection=cols.get("doors"),
             pickups_collection=cols.get("pickups"),
-            shapes_collection=cols.get("shapes"))
+            shapes_collection=cols.get("shapes"),
+            switches_collection=cols.get("switches"),
+            killzones_collection=cols.get("kill_zones"))
         state["timings"]["Stage 1 Geometry"] = time.perf_counter() - t
         if sub_timings:
             state["timings"]["  1a Parse"] = sub_timings["parse"]
@@ -481,7 +504,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                 counters.smooth += apply_auto_smooth(cols["morphs"],
                                                      self.auto_smooth_angle)
             for extra in ("fragments", "orphans", "modules", "doors",
-                          "pickups", "shapes"):
+                          "pickups", "shapes", "switches"):
                 if extra in cols:
                     counters.smooth += apply_auto_smooth(
                         cols[extra], self.auto_smooth_angle)
@@ -513,6 +536,15 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             scan, counters, base, cols,
         )
         state["timings"]["Stage 3 Markers"] = time.perf_counter() - t
+
+        t = time.perf_counter()
+        run_stage_virtual(
+            StageVirtualConfig(import_switches=self.import_switches,
+                               import_kill_zones=self.import_kill_zones,
+                               scale=scale),
+            scan, counters, base, cols,
+        )
+        state["timings"]["Stage 3b Virtual"] = time.perf_counter() - t
 
         t = time.perf_counter()
         run_stage_level_animations(

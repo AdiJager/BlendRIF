@@ -51,7 +51,9 @@ from mathutils import Matrix, Quaternion, Vector
 from dataclasses import dataclass
 
 from .config import OBJECT_FLAG_MODULE_OBJECT, PICKUP_IOT_TYPES
+from .empties import switch_props
 from .parsers.fragments import registered_shape_name
+from .parsers.strategies import DeathVolume
 from .props import AVP_PROP_MORPH_INDEX, AVP_PROP_MORPH_PARENT, AVP_PROP_TYPE
 from .props import (
     AVP_PROP_FRAG_COUNT, AVP_PROP_FRAG_INDEX, AVP_PROP_FRAG_LOC,
@@ -140,15 +142,24 @@ def _apply_parent_frag_props(scan, shp_idx: int, obj) -> None:
 
 
 def classify_placement(flags: int, is_morph_parent: bool,
-                       is_pickup: bool) -> str:
+                       is_pickup: bool, is_switch: bool = False,
+                       is_deathvolume: bool = False) -> str:
     """Geometry-split category of one placement.
 
-    Priority: Doors (morph parent) > Pickups (AVPSTRAT pickup type)
+    Priority: Doors (morph parent) > KillZones (placed death volume)
+    > Switches (AVPSTRAT switch) > Pickups (AVPSTRAT pickup type)
     > Modules (MODULE flag) > Shapes (everything else). Retail
-    counts: Doors 760, Pickups 999, Modules 12049, Shapes 7291.
+    counts (1.4.1 categories, switches carved out of Shapes):
+    Doors 760, Pickups 999, Modules 12049, Shapes ~7087 + Switches 204.
+    Toggle gating happens at the call site (is_switch/is_deathvolume
+    are passed already gated by the import options).
     """
     if is_morph_parent:
         return "doors"
+    if is_deathvolume:
+        return "killzones"
+    if is_switch:
+        return "switches"
     if is_pickup:
         return "pickups"
     if flags & OBJECT_FLAG_MODULE_OBJECT:
@@ -159,7 +170,8 @@ def classify_placement(flags: int, is_morph_parent: bool,
 def run_stage_geometry(scan, ctx, stats, geometry_collection,
                        frag_collection=None, orphan_collection=None,
                        modules_collection=None, doors_collection=None,
-                       pickups_collection=None, shapes_collection=None):
+                       pickups_collection=None, shapes_collection=None,
+                       switches_collection=None, killzones_collection=None):
     """Import every placement, then unplaced shapes; returns sub-timings.
 
     Unplaced shapes follow classify_unplaced_shapes: fragment
@@ -197,12 +209,16 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
         "doors": doors_collection or geometry_collection,
         "pickups": pickups_collection or geometry_collection,
         "shapes": shapes_collection or geometry_collection,
+        "switches": switches_collection or geometry_collection,
+        "killzones": killzones_collection or geometry_collection,
     }
     cat_counter = {
         "modules": "placements_modules",
         "doors": "placements_doors",
         "pickups": "placements_pickups",
         "shapes": "placements_shapes",
+        "switches": "placements_switches",
+        "killzones": "placements_killzones",
     }
 
     wm = bpy.context.window_manager
@@ -222,13 +238,18 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                 continue
 
             g = shapes[shp_idx]
+            parsed_strat = scan.switch_info.get(i)
+            is_death = isinstance(parsed_strat, DeathVolume)
             if ctx.character_mode:
                 cat_key = "geometry"
                 target = geometry_collection
             else:
                 cat_key = classify_placement(
                     oh.flags, shp_idx in morph_parent_idx,
-                    i in scan.pickup_types)
+                    i in scan.pickup_types,
+                    is_switch=(parsed_strat is not None and not is_death
+                               and ctx.import_switches),
+                    is_deathvolume=is_death and ctx.import_kill_zones)
                 target = cat_collections[cat_key]
             try:
                 name = process_shape(g, oh, i, ctx, target,
@@ -256,6 +277,12 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                             _set_prop(obj, AVP_PROP_PICKUP_TYPE,
                                       PICKUP_IOT_TYPES.get(
                                           scan.pickup_types.get(i), ""))
+                        if parsed_strat is not None and (
+                                (is_death and ctx.import_kill_zones)
+                                or (not is_death and ctx.import_switches)):
+                            for k, v in switch_props(parsed_strat,
+                                                     ctx.scale).items():
+                                _set_prop(obj, k, v)
                 else:
                     stats.skipped_nogeom += 1
                     log.warning(f"  [{i:03d}] no geometry "

@@ -18,13 +18,23 @@ from .empties import (
     create_placed_hierarchy_empties, create_avpgener_empties,
     create_sound_empties, create_avpstart_empties,
     create_camorign_empties, create_path_curves, create_waypoint_objects,
+    create_virtual_switch_objects,
 )
+from .parsers.strategies import DeathVolume
 
 
 @dataclass(frozen=True)
 class StageLightsConfig:
     """Operator-derived toggles consumed by Stage 2."""
     import_lights: bool
+    scale: float
+
+
+@dataclass(frozen=True)
+class StageVirtualConfig:
+    """Operator-derived toggles consumed by Stage 3b (virtual objects)."""
+    import_switches: bool
+    import_kill_zones: bool
     scale: float
 
 
@@ -97,3 +107,37 @@ def run_stage_markers(cfg: StageMarkersConfig, scan, counters, base, cols):
         n_mod = sum(1 for g in scan.waypoint_groups if g.alien)
         log.info(f"  WAYPOINT: {counters.waypoints} Alien volume(s) "
                  f"in {n_mod} module(s)")
+
+
+def run_stage_virtual(cfg: StageVirtualConfig, scan, counters, base, cols):
+    """Create switch/kill-zone objects from virtual objects (Stage 3b).
+
+    Parses are toggle-independent (scan already resolved them); the
+    toggles only gate object creation. Skipped counts are recorded
+    for the summary when an option is off.
+    """
+    switches = [v for v in scan.virtual_objects
+                if v.strategy is not None
+                and not isinstance(v.strategy, DeathVolume)]
+    killzones = [v for v in scan.virtual_objects
+                 if isinstance(v.strategy, DeathVolume)]
+    if not switches and not killzones:
+        return
+    log.info("")
+    log.info("--- Stage 3b: Virtual Switches / Kill Zones ---")
+    if not cfg.import_switches:
+        counters.sw_skipped += len(switches)
+    if not cfg.import_kill_zones:
+        counters.kill_skipped += len(killzones)
+    if (cfg.import_switches and switches) or (cfg.import_kill_zones and killzones):
+        n_sw, n_kill = create_virtual_switch_objects(
+            scan.virtual_objects, base, cfg.scale,
+            cols.get("switches") if cfg.import_switches else None,
+            cols.get("kill_zones") if cfg.import_kill_zones else None)
+        counters.sw_virtual += n_sw
+        counters.kill_virtual += n_kill
+        log.info(f"  Virtual switches: {n_sw}, kill zones: {n_kill}")
+    if counters.sw_skipped:
+        log.info(f"  Switches skipped (option off): {counters.sw_skipped}")
+    if counters.kill_skipped:
+        log.info(f"  Kill zones skipped (option off): {counters.kill_skipped}")

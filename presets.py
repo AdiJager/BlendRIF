@@ -51,6 +51,8 @@ def apply_preset(self, context):
         self.import_morph = False
         self.pivot_mode = "GAME_PIVOT"
         self.import_fragments = False
+        self.import_switches = False
+        self.import_kill_zones = False
     elif p == "FAST":
         self.auto_smooth = False
         self.animate_objects = False
@@ -73,6 +75,8 @@ def apply_preset(self, context):
         self.import_morph = False
         self.pivot_mode = "GAME_PIVOT"
         self.import_fragments = False
+        self.import_switches = False
+        self.import_kill_zones = False
     elif p == "DEBUG":
         self.auto_smooth = False
         self.animate_objects = False
@@ -95,3 +99,5 @@ def apply_preset(self, context):
         self.import_morph = False
         self.pivot_mode = "NONE"
         self.import_fragments = True
+        self.import_switches = True
+        self.import_kill_zones = True

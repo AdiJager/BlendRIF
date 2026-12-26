@@ -111,6 +111,7 @@ COLLECTION_GROUPS = {
     "doors":          "Doors",
     "pickups":        "Pickups",
     "shapes":         "Shapes",
+    "switches":       "Switches",
     "dummies":        "Dummies",
     "hierarchies":    "Hierarchies",
     "generators":     "Generators",
@@ -122,6 +123,9 @@ COLLECTION_GROUPS = {
     "animations":     "Animations",
     # Alien AI navigation volumes (WAYPOINT chunks inside MODULEDT).
     "waypoints":      "Waypoints",
+    # Death-volume boxes (virtual objects), like waypoints a
+    # top-level group rather than part of Geometry.
+    "kill_zones":     "KillZones",
     # Morph-target geometry (SHPMORPH > SUBSHAPE), opt-in.
     "morphs":         "Morphs",
     # Fragment resources: shapes without a placed object that a
@@ -137,7 +141,8 @@ COLLECTION_GROUPS = {
 # value here is the set of keys create_import_collections() skips unless
 # the caller passes them in enable_optional.
 OPTIONAL_COLLECTION_GROUPS = {"waypoints", "morphs", "fragments", "orphans",
-                              "modules", "doors", "pickups", "shapes"}
+                              "modules", "doors", "pickups", "shapes",
+                              "switches", "kill_zones"}
 
 # Geometry subcollections nested under the Geometry collection.
-GEOMETRY_SUBCOLLECTIONS = {"modules", "doors", "pickups", "shapes"}
+GEOMETRY_SUBCOLLECTIONS = {"modules", "doors", "pickups", "shapes", "switches"}

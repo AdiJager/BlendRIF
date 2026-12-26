@@ -77,6 +77,10 @@ class ImportContext:
     # Gate for Stage 1e inline fragment meshes (named fragment
     # resources are imported regardless - they replace lost geometry).
     import_fragments: bool = False
+    # Gates for virtual switch/kill-zone objects and placed-switch
+    # routing/props. Default off (cosmetic default), DEBUG preset on.
+    import_switches: bool = False
+    import_kill_zones: bool = False
     placed_positions: dict = field(default_factory=dict)
     all_objects: list = field(default_factory=list)   # list[ObjHead]
     warnings: list = field(default_factory=list)

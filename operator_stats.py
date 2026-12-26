@@ -22,6 +22,8 @@ class ImportStats:
     placements_modules: int = 0  # of those: MODULE-flag placements
     placements_doors: int = 0    # of those: morph-parent placements
     placements_pickups: int = 0  # of those: AVPSTRAT pickup placements
+    placements_switches: int = 0  # of those: AVPSTRAT switch placements
+    placements_killzones: int = 0  # of those: placed death volumes
     placements_shapes: int = 0   # of those: remaining placements
     frag_resource_ok: int = 0   # FRGTYPSC-referenced unplaced shapes imported
     named_resource_ok: int = 0  # other named unplaced shapes imported
@@ -45,6 +47,10 @@ class ImportCounters:
     morph_skipped: int = 0      # morph targets whose parent is not placed
     frag_inline: int = 0        # inline SHPFRAGS subshape meshes (Stage 1e)
     frag_inline_skipped: int = 0  # inline subs skipped (off/typed/unplaced)
+    sw_virtual: int = 0         # virtual switch objects (Stage 3b)
+    kill_virtual: int = 0       # virtual death-volume boxes (Stage 3b)
+    sw_skipped: int = 0         # virtual switches skipped (option off)
+    kill_skipped: int = 0       # virtual death volumes skipped (option off)
     lights: int = 0             # LIGHTSET lights
     anims: int = 0              # OBJTRAK2 level-track animations
     smooth: int = 0             # meshes smoothed by Auto Smooth

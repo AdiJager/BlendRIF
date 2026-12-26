@@ -60,11 +60,14 @@ def print_summary(op, scan, state, counters, ctx):
     log.info(f"  Objects created:      {stats.ok}")
     log.info(f"    from placements:    {stats.placements_ok}")
     if stats.placements_modules or stats.placements_doors \
-            or stats.placements_pickups or stats.placements_shapes:
+            or stats.placements_pickups or stats.placements_shapes \
+            or stats.placements_switches or stats.placements_killzones:
         log.info(
             f"      modules={stats.placements_modules} "
             f"doors={stats.placements_doors} "
             f"pickups={stats.placements_pickups} "
+            f"switches={stats.placements_switches} "
+            f"killzones={stats.placements_killzones} "
             f"shapes={stats.placements_shapes}")
     if stats.frag_resource_ok:
         log.info(f"    fragment resources: {stats.frag_resource_ok}")
@@ -99,6 +102,16 @@ def print_summary(op, scan, state, counters, ctx):
                  f"{counters.frag_inline} inline imported"
                  + (f"  [{counters.frag_inline_skipped} inline skipped]"
                     if counters.frag_inline_skipped else ""))
+    if scan.switch_info or scan.virtual_objects:
+        log.info(f"  Switches:             {stats.placements_switches} placed, "
+                 f"{counters.sw_virtual} virtual"
+                 + (f"  [{counters.sw_skipped} virtual skipped]"
+                    if counters.sw_skipped else ""))
+    if counters.kill_virtual or counters.kill_skipped or stats.placements_killzones:
+        log.info(f"  KillZones:            {stats.placements_killzones} placed, "
+                 f"{counters.kill_virtual} virtual"
+                 + (f"  [{counters.kill_skipped} virtual skipped]"
+                    if counters.kill_skipped else ""))
     if op.import_waypoints:
         n_ground = sum(g.n_ground for g in scan.waypoint_groups)
         log.info(f"  Waypoints (Alien):    {counters.waypoints} "

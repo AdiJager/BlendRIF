@@ -98,6 +98,17 @@ class TestClassifyPlacement(unittest.TestCase):
         self.assertEqual(classify_placement(0x400, False, False), "shapes")
         self.assertEqual(classify_placement(0, False, False), "shapes")
 
+    def test_switch_and_killzone_priorities(self):
+        # Doors beat switches; killzones beat switches; switches beat pickups.
+        self.assertEqual(
+            classify_placement(0x400, True, True, True, True), "doors")
+        self.assertEqual(
+            classify_placement(0x400, False, True, True, True), "killzones")
+        self.assertEqual(
+            classify_placement(0x400, False, True, True), "switches")
+        self.assertEqual(
+            classify_placement(0x200, False, False, True), "switches")
+
     def test_parse_avpstrat_retail_layout(self):
         # ints: [0,0,62,0,0,2(Weapon),3,...] -> strategy@8=62, type@20=2
         payload = b"".join(

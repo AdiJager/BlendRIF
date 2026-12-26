@@ -36,9 +36,18 @@ from .props import (
     AVP_PROP_WP_MODULE_INDEX, AVP_PROP_WP_INDEX, AVP_PROP_WP_CENTRE,
     AVP_PROP_WP_MIN_EXTENTS, AVP_PROP_WP_MAX_EXTENTS,
     AVP_PROP_WP_LINK_INDICES, AVP_PROP_WP_LINK_FLAGS,
+    AVP_PROP_SWITCH_KIND, AVP_PROP_SWITCH_MODE, AVP_PROP_SWITCH_TIME,
+    AVP_PROP_SWITCH_SECURITY, AVP_PROP_SWITCH_FLAGS, AVP_PROP_SWITCH_REST,
+    AVP_PROP_SWITCH_TARGETS, AVP_PROP_SWITCH_LINKS, AVP_PROP_SWITCH_TARGET,
+    AVP_PROP_SWITCH_ASSOC_DOOR, AVP_PROP_TRIGGER_MIN, AVP_PROP_TRIGGER_MAX,
+    AVP_PROP_VOLUME_MIN, AVP_PROP_VOLUME_MAX, AVP_PROP_DAMAGE,
     AVP_TYPE_DUMMY, AVP_TYPE_HIERARCHY, AVP_TYPE_GENERATOR,
     AVP_TYPE_SOUND, AVP_TYPE_PLAYER_START, AVP_TYPE_CAMERA_ORIGIN,
     AVP_TYPE_PATH, AVP_TYPE_LIGHT, AVP_TYPE_WAYPOINT,
+    AVP_TYPE_SWITCH, AVP_TYPE_KILL_ZONE,
+)
+from .parsers.strategies import (
+    AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MultiSwitch, SwitchDoor,
 )
 from .parsers.markers import (
     parse_dumobjdt, parse_dumobjtx, parse_plachidt,
@@ -369,3 +378,141 @@ def create_lights_from_lightset(lightset_data, base, scale, collection) -> int:
         collection.objects.link(lo)
         n += 1
     return n
+
+
+# ---------------------------------------------------------------------------
+# Switches and kill zones (virtual objects + placed strategy props)
+# ---------------------------------------------------------------------------
+
+def _volume_corners(vmin, vmax, scale):
+    """Two world corners of an AvP volume, sorted per axis after the
+    axis conversion (the conversion flips Y/Z signs)."""
+    c1 = world_pos(vmin, scale)
+    c2 = world_pos(vmax, scale)
+    lo = tuple(min(a, b) for a, b in zip(c1, c2))
+    hi = tuple(max(a, b) for a, b in zip(c1, c2))
+    return lo, hi
+
+
+def switch_props(parsed, scale) -> dict:
+    """Custom-property dict for one parsed switch/death strategy."""
+    if isinstance(parsed, DeathVolume):
+        lo, hi = _volume_corners(parsed.volume_min, parsed.volume_max, scale)
+        return {
+            AVP_PROP_TYPE: AVP_TYPE_KILL_ZONE,
+            AVP_PROP_FLAGS: parsed.flags,
+            AVP_PROP_DAMAGE: parsed.damage,
+            AVP_PROP_VOLUME_MIN: lo,
+            AVP_PROP_VOLUME_MAX: hi,
+        }
+    if isinstance(parsed, SwitchDoor):
+        return {
+            AVP_PROP_TYPE: AVP_TYPE_SWITCH,
+            AVP_PROP_SWITCH_KIND: "switch_door",
+            AVP_PROP_SWITCH_ASSOC_DOOR: parsed.assoc_door,
+        }
+    if isinstance(parsed, (BinSwitch, LinkSwitch)):
+        kind = "link" if isinstance(parsed, LinkSwitch) else "bin"
+        props = {
+            AVP_PROP_TYPE: AVP_TYPE_SWITCH,
+            AVP_PROP_SWITCH_KIND: kind,
+            AVP_PROP_SWITCH_FLAGS: parsed.flags,
+            AVP_PROP_SWITCH_MODE: parsed.mode,
+            AVP_PROP_SWITCH_TIME: parsed.time,
+            AVP_PROP_SWITCH_SECURITY: parsed.security,
+            AVP_PROP_SWITCH_TARGET: (parsed.target.id[0], parsed.target.id[1],
+                                     parsed.target.request),
+        }
+        if isinstance(parsed, LinkSwitch):
+            flat = []
+            for lid in parsed.linked_switches:
+                flat.extend(lid)
+            props[AVP_PROP_SWITCH_LINKS] = tuple(flat)
+        return props
+    if isinstance(parsed, (MultiSwitch, AreaSwitch)):
+        kind = "area" if isinstance(parsed, AreaSwitch) else "multi"
+        tflat = []
+        for t in parsed.targets:
+            tflat.extend((t.id[0], t.id[1], t.request))
+        lflat = []
+        for lid in parsed.linked_switches:
+            lflat.extend(lid)
+        props = {
+            AVP_PROP_TYPE: AVP_TYPE_SWITCH,
+            AVP_PROP_SWITCH_KIND: kind,
+            AVP_PROP_SWITCH_REST: parsed.rest_state,
+            AVP_PROP_SWITCH_MODE: parsed.mode,
+            AVP_PROP_SWITCH_TIME: parsed.time,
+            AVP_PROP_SWITCH_SECURITY: parsed.security,
+            AVP_PROP_SWITCH_FLAGS: parsed.flags,
+            AVP_PROP_SWITCH_TARGETS: tuple(tflat),
+            AVP_PROP_SWITCH_LINKS: tuple(lflat),
+        }
+        if isinstance(parsed, AreaSwitch):
+            lo, hi = _volume_corners(parsed.trigger_min,
+                                     parsed.trigger_max, scale)
+            props[AVP_PROP_TRIGGER_MIN] = lo
+            props[AVP_PROP_TRIGGER_MAX] = hi
+        return props
+    return {}
+
+
+def create_volume_box(name, vmin, vmax, scale, collection, props) -> object:
+    """One cube empty spanning an AvP volume (centre + source size)."""
+    lo, hi = _volume_corners(vmin, vmax, scale)
+    centre = tuple((a + b) / 2.0 for a, b in zip(lo, hi))
+    half = tuple(max((b - a) / 2.0, 0.0) for a, b in zip(lo, hi))
+    e = bpy.data.objects.new(name, None)
+    e.empty_display_type = 'CUBE'
+    e.empty_display_size = 1.0
+    # Cube display spans 2 units at size 1, so scale = half extents
+    # reproduces the source volume size on each axis.
+    e.scale = half
+    e.location = centre
+    _apply_props(e, props)
+    collection.objects.link(e)
+    return e
+
+
+def create_virtual_switch_objects(virtual_objects, base, scale,
+                                  switches_collection,
+                                  killzones_collection) -> tuple[int, int]:
+    """Create objects for virtual switches/death volumes.
+
+    AreaSwitch -> trigger-volume box; other switches -> sphere empty
+    at the VOBJPROP location; DeathVolume -> volume box in the
+    KillZones collection. Returns (switches_created, killzones_created).
+    The caller gates on the import toggles; non-switch strategies
+    (Message/Mission/...) are ignored here.
+    """
+    n_sw = n_kill = 0
+    for vo in virtual_objects:
+        parsed = vo.strategy
+        if parsed is None:
+            continue
+        props = switch_props(parsed, scale)
+        props[AVP_PROP_NAME] = vo.props.name
+        props[AVP_PROP_ID] = vo.props.id
+        obj_name = _safe_name(base, "vswitch", vo.props.name, n_sw + n_kill)
+        if isinstance(parsed, DeathVolume):
+            if killzones_collection is None:
+                continue
+            create_volume_box(obj_name, parsed.volume_min, parsed.volume_max,
+                              scale, killzones_collection, props)
+            n_kill += 1
+        elif isinstance(parsed, AreaSwitch):
+            if switches_collection is None:
+                continue
+            create_volume_box(obj_name, parsed.trigger_min,
+                              parsed.trigger_max, scale,
+                              switches_collection, props)
+            n_sw += 1
+        else:
+            if switches_collection is None:
+                continue
+            loc = world_pos(vo.props.location, scale)
+            create_empty(obj_name, loc, None, display='SPHERE',
+                         size=0.5 * max(scale, 0.1),
+                         collection=switches_collection, props=props)
+            n_sw += 1
+    return n_sw, n_kill
