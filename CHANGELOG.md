@@ -6,6 +6,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-26
+
+### Added
+
+- **Switches and kill zones.** `AVPSTRAT` strategies for bin, link,
+  multi and area switches (placed and virtual) and death volumes are
+  parsed and imported: placed switch meshes route to a nested
+  `Switches` collection under `Geometry` with `avp_switch_*`
+  properties, virtual switches become empties (area switches as
+  trigger-volume boxes), and death volumes become boxes in a
+  top-level `KillZones` collection. Both are gated by new options
+  **Import Switches** / **Import Kill Zones** (off by default; the
+  Debug preset turns them on).
+- **Custom Properties coverage.** Rotations from AVPSTART/CAMORIGN
+  matrices are now applied; generator subtype/texid, light
+  number/flags, level-track flags/timer/sections, full patrol-path
+  module lists and placement identity (`avp_index`, `avp_shape_id`,
+  `avp_obj_flags`) are recorded on the imported objects.
+
+### Changed
+
+- **Custom Property formats.** Bounding boxes, waypoint extents,
+  hierarchy ids and player-start module ids are now stored as numeric
+  arrays instead of `str(tuple)` text (breaking for scripts reading
+  them as strings).
+
 ## [1.4.2] - 2026-12-26
 
 ### Changed

@@ -31,6 +31,11 @@ Blender scene. Materials are set up for Eevee by default.
   (`SHPFRAGS`) of placed shapes, imported into a dedicated `Fragments`
   collection. Other named shapes without a placed object (ammo, pickups,
   weapons) land in `OrphanResources`.
+- **Switches and kill zones** — optional (off by default) import of
+  switch objects (placed meshes routed to a `Switches` subcollection
+  with their strategy properties, virtual switches as empties, area
+  switches as trigger-volume boxes) and death volumes as boxes in a
+  dedicated `KillZones` collection.
 
 ---
 
@@ -89,8 +94,10 @@ Imported objects land in a `<filename>_<tag>` collection tree
 `Fragments` and `OrphanResources`), so different imports stay separated.
 For level imports the `Geometry` collection is split into nested
 `Modules` (level architecture), `Doors` (morphing door/hatch shapes),
-`Pickups` (weapons, ammo and items) and `Shapes` (everything else
-placed); character imports keep their bones directly in `Geometry`.
+`Pickups` (weapons, ammo and items), `Switches` (switch objects, when
+Import Switches is on) and `Shapes` (everything else placed);
+character imports keep their bones directly in `Geometry`. Death
+volumes land in a separate top-level `KillZones` collection.
 
 For character animations, the default sequence is unmuted on every
 bone — switch between sequences in the NLA editor to preview the rest.
@@ -167,6 +174,15 @@ geometry.
 (`SHPFRAGS` sub-shapes) of placed shapes, placed like the parent shape
 into `<level>_Fragments`. Fragment resources referenced by name and
 other named unplaced shapes are imported regardless of this toggle.
+**Import Switches** and **Import Kill Zones** (both off by default) add
+switch objects and death volumes: placed switch meshes are routed to
+`<level>_Geometry/Switches` with their strategy properties (`avp_switch_*`),
+virtual switches become empties (area switches as trigger-volume boxes),
+and death volumes become boxes in `<level>_KillZones`. With either
+option off, its objects and properties are skipped entirely.
+Imported objects carry their source data as `avp_*` custom properties
+(tags, ids, flags, ranges, link lists, volumes and similar). Vector-like
+values (bounding boxes, extents, ids) are stored as numeric arrays.
 
 **Animation**
 - **Animate Level Tracks** — animated objects as NLA strips.
