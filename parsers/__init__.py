@@ -43,6 +43,13 @@ from .fragments import (
     registered_shape_name, build_name_registry,
     resolve_frag_types, build_frag_type_parents,
 )
+from .strategies import (
+    BinSwitch, LinkSwitch, MultiSwitch, AreaSwitch, SwitchDoor,
+    DeathVolume, SwitchTarget,
+    parse_binswitch, parse_linkswitch, parse_multiswitch,
+    parse_areaswitch, parse_switchdoor, parse_deathvolume,
+    parse_strategy_switch,
+)
 
 __all__ = [
     # shapes
@@ -72,4 +79,10 @@ __all__ = [
     "parse_fragtype", "parse_shpfrags",
     "registered_shape_name", "build_name_registry",
     "resolve_frag_types", "build_frag_type_parents",
+    # strategies (switches / death volumes)
+    "BinSwitch", "LinkSwitch", "MultiSwitch", "AreaSwitch", "SwitchDoor",
+    "DeathVolume", "SwitchTarget",
+    "parse_binswitch", "parse_linkswitch", "parse_multiswitch",
+    "parse_areaswitch", "parse_switchdoor", "parse_deathvolume",
+    "parse_strategy_switch",
 ]

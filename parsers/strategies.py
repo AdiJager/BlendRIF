@@ -1,0 +1,294 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 AdiJager
+
+"""AVPSTRAT strategy parsers: switches and death volumes.
+
+Retail payload layout (measured): the game loader reads from a pointer
+8 bytes before this payload (STRACHNK.CPP:36-37 passes `data` with the
+chunk header included), so in payload terms StrategyType sits at
+offset 8 and the AvpStrat base fields (Type, ExtraData) at 12/16;
+strategy-specific fields start at offset 20. All offsets below are
+payload offsets.
+
+Layouts (STRACHNK.CPP constructors):
+  BinSwitch    52: flags, Mode, Time, Security, Target        (48 B)
+  SwitchDoor   59: AssocDoor, spare1, spare2                  (36 B)
+  LinkSwitch   61: Bin fields + NumLinks + LinkedSwitches     (52 B + 8*n)
+  MultiSwitch  66: RestState, Mode, Time, Security, NumTargets,
+                   Targets[], NumLinks, LinkedSwitches[], pad1, flags
+  AreaSwitch   68: Multi fields + trigger_min/max, area pads
+  DeathVolume  77: volume_min/max, flags, damage, pad2        (56 B)
+"""
+
+from __future__ import annotations
+
+import struct
+from dataclasses import dataclass, field
+
+from ..chunks import parse_avpstrat
+from ..utils import log
+
+# Strategy ids (Strachnk.hpp:10-35).
+STRAT_BIN_SWITCH = 52
+STRAT_SWITCH_DOOR = 59
+STRAT_LINK_SWITCH = 61
+STRAT_MULTI_SWITCH = 66
+STRAT_AREA_SWITCH = 68
+STRAT_DEATH_VOLUME = 77
+
+MULTI_SWITCH_UPDATED_FLAG = 0x80000000
+
+# Sanity caps for variable-length lists in switch payloads.
+MAX_TARGETS = 512
+MAX_LINKS = 512
+
+
+@dataclass
+class SwitchTarget:
+    """One switch target: ObjectID (8 B, two int32) + request int."""
+    id: tuple[int, int]
+    request: int
+
+
+@dataclass
+class BinSwitch:
+    flags: int
+    mode: int
+    time: int
+    security: int
+    target: SwitchTarget
+
+
+@dataclass
+class LinkSwitch:
+    flags: int
+    mode: int
+    time: int
+    security: int
+    target: SwitchTarget
+    linked_switches: list[tuple[int, int]] = field(default_factory=list)
+
+
+@dataclass
+class MultiSwitch:
+    rest_state: int
+    mode: int
+    time: int
+    security: int
+    targets: list[SwitchTarget] = field(default_factory=list)
+    linked_switches: list[tuple[int, int]] = field(default_factory=list)
+    flags: int = 0
+
+
+@dataclass
+class AreaSwitch:
+    rest_state: int
+    mode: int
+    time: int
+    security: int
+    targets: list[SwitchTarget] = field(default_factory=list)
+    linked_switches: list[tuple[int, int]] = field(default_factory=list)
+    flags: int = 0
+    trigger_min: tuple[int, int, int] = (0, 0, 0)
+    trigger_max: tuple[int, int, int] = (0, 0, 0)
+
+
+@dataclass
+class SwitchDoor:
+    assoc_door: tuple[int, int]
+
+
+@dataclass
+class DeathVolume:
+    volume_min: tuple[int, int, int]
+    volume_max: tuple[int, int, int]
+    flags: int
+    damage: int
+
+
+def _ints(data: bytes, offset: int, count: int) -> tuple[int, ...] | None:
+    if len(data) < offset + 4 * count:
+        return None
+    return struct.unpack_from(f"<{count}i", data, offset)
+
+
+def _read_target(data: bytes, offset: int) -> SwitchTarget | None:
+    vals = _ints(data, offset, 3)
+    if vals is None:
+        return None
+    return SwitchTarget(id=(vals[0], vals[1]), request=vals[2])
+
+
+def _read_targets(data: bytes, offset: int, count: int):
+    targets: list[SwitchTarget] = []
+    for i in range(count):
+        t = _read_target(data, offset + 12 * i)
+        if t is None:
+            return None, offset
+        targets.append(t)
+    return targets, offset + 12 * count
+
+
+def _read_links(data: bytes, offset: int, count: int):
+    links: list[tuple[int, int]] = []
+    for i in range(count):
+        vals = _ints(data, offset + 8 * i, 2)
+        if vals is None:
+            return None, offset
+        links.append((vals[0], vals[1]))
+    return links, offset + 8 * count
+
+
+def _parse_bin_common(data: bytes) -> tuple[int, int, int, int, SwitchTarget] | None:
+    """flags/mode/time/security/target at payload offset 20 (48 B total)."""
+    vals = _ints(data, 20, 4)
+    target = _read_target(data, 36)
+    if vals is None or target is None:
+        return None
+    return (*vals, target)
+
+
+def parse_binswitch(data: bytes) -> BinSwitch | None:
+    """Parse a StratBinSwitch (52) AVPSTRAT payload."""
+    if len(data) < 48:
+        return None
+    common = _parse_bin_common(data)
+    if common is None:
+        return None
+    flags, mode, time_, security, target = common
+    return BinSwitch(flags=flags, mode=mode, time=time_,
+                     security=security, target=target)
+
+
+def parse_linkswitch(data: bytes) -> LinkSwitch | None:
+    """Parse a StratLinkSwitch (61) AVPSTRAT payload: Bin fields plus
+    NumLinks at offset 48 and that many 8-byte linked switch IDs."""
+    if len(data) < 52:
+        return None
+    common = _parse_bin_common(data)
+    if common is None:
+        return None
+    flags, mode, time_, security, target = common
+    (num_links,) = _ints(data, 48, 1) or (None,)
+    if num_links is None or num_links < 0 or num_links > MAX_LINKS:
+        log.warning(f"parse_linkswitch: implausible NumLinks {num_links}")
+        return None
+    links, _ = _read_links(data, 52, num_links)
+    if links is None:
+        return None
+    return LinkSwitch(flags=flags, mode=mode, time=time_, security=security,
+                      target=target, linked_switches=links)
+
+
+def parse_switchdoor(data: bytes) -> SwitchDoor | None:
+    """Parse a StratSwitchDoor (59) AVPSTRAT payload (36 B)."""
+    if len(data) < 36:
+        return None
+    vals = _ints(data, 20, 2)
+    if vals is None:
+        return None
+    return SwitchDoor(assoc_door=(vals[0], vals[1]))
+
+
+def _parse_multi_common(data: bytes):
+    """Shared MultiSwitch/AreaSwitch body from offset 20.
+
+    Returns (rest_state, mode, time, security, targets, links, flags,
+    next_offset) or None. Applies the game's legacy-format conversion
+    (STRACHNK.CPP:1092-1105): without the Updated flag, pad1 held
+    UseRestStateAfter and target requests derive from it.
+    """
+    head = _ints(data, 20, 5)
+    if head is None:
+        return None
+    rest_state, mode, time_, security, num_targets = head
+    if num_targets < 0 or num_targets > MAX_TARGETS:
+        log.warning(f"parse_multiswitch: implausible NumTargets {num_targets}")
+        return None
+    targets, off = _read_targets(data, 40, num_targets)
+    if targets is None:
+        return None
+    vals = _ints(data, off, 1)
+    if vals is None:
+        return None
+    (num_links,) = vals
+    if num_links < 0 or num_links > MAX_LINKS:
+        log.warning(f"parse_multiswitch: implausible NumLinks {num_links}")
+        return None
+    links, off = _read_links(data, off + 4, num_links)
+    if links is None:
+        return None
+    tail = _ints(data, off, 2)
+    if tail is None:
+        return None
+    pad1, flags = tail
+    off += 8
+    if not (flags & MULTI_SWITCH_UPDATED_FLAG):
+        for i, t in enumerate(targets):
+            t.request = 1 if i >= pad1 else 0
+        flags |= MULTI_SWITCH_UPDATED_FLAG
+    return rest_state, mode, time_, security, targets, links, flags, off
+
+
+def parse_multiswitch(data: bytes) -> MultiSwitch | None:
+    """Parse a StratMultiSwitch (66) AVPSTRAT payload."""
+    parsed = _parse_multi_common(data)
+    if parsed is None:
+        return None
+    rest_state, mode, time_, security, targets, links, flags, _off = parsed
+    return MultiSwitch(rest_state=rest_state, mode=mode, time=time_,
+                       security=security, targets=targets,
+                       linked_switches=links, flags=flags)
+
+
+def parse_areaswitch(data: bytes) -> AreaSwitch | None:
+    """Parse a StratAreaSwitch (68) AVPSTRAT payload: MultiSwitch body
+    followed by trigger_min/trigger_max (3×i32 each) and two pads."""
+    parsed = _parse_multi_common(data)
+    if parsed is None:
+        return None
+    rest_state, mode, time_, security, targets, links, flags, off = parsed
+    tmin = _ints(data, off, 3)
+    tmax = _ints(data, off + 12, 3)
+    if tmin is None or tmax is None:
+        return None
+    return AreaSwitch(rest_state=rest_state, mode=mode, time=time_,
+                      security=security, targets=targets,
+                      linked_switches=links, flags=flags,
+                      trigger_min=tmin, trigger_max=tmax)
+
+
+def parse_deathvolume(data: bytes) -> DeathVolume | None:
+    """Parse a StratDeathVolume (77) AVPSTRAT payload (56 B)."""
+    if len(data) < 56:
+        return None
+    vmin = _ints(data, 20, 3)
+    vmax = _ints(data, 32, 3)
+    tail = _ints(data, 44, 2)
+    if vmin is None or vmax is None or tail is None:
+        return None
+    return DeathVolume(volume_min=vmin, volume_max=vmax,
+                       flags=tail[0], damage=tail[1])
+
+
+_SWITCH_PARSERS = {
+    STRAT_BIN_SWITCH: parse_binswitch,
+    STRAT_LINK_SWITCH: parse_linkswitch,
+    STRAT_SWITCH_DOOR: parse_switchdoor,
+    STRAT_MULTI_SWITCH: parse_multiswitch,
+    STRAT_AREA_SWITCH: parse_areaswitch,
+    STRAT_DEATH_VOLUME: parse_deathvolume,
+}
+
+
+def parse_strategy_switch(data: bytes):
+    """Dispatching parser for switch/death-volume AVPSTRAT payloads.
+
+    Returns the typed dataclass for strategies 52/59/61/66/68/77, or
+    None for unknown strategies and malformed payloads.
+    """
+    strategy, _iot = parse_avpstrat(data)
+    parser = _SWITCH_PARSERS.get(strategy)
+    if parser is None:
+        return None
+    return parser(data)
