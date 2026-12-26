@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 
 import bpy
-from mathutils import Quaternion
+from mathutils import Matrix, Quaternion
 
 from .chunk_ids import Chunk
 from .chunks import parse_chunks
@@ -32,6 +32,9 @@ from .props import (
     AVP_PROP_MAX_VOLUME, AVP_PROP_PITCH, AVP_PROP_PROBABILITY,
     AVP_PROP_MODULE_ID, AVP_PROP_NUM_POINTS,
     AVP_PROP_MODULE_INDEX, AVP_PROP_POINT_FLAGS,
+    AVP_PROP_GENER_SUBTYPE, AVP_PROP_TEXID, AVP_PROP_NUM_EXTRA,
+    AVP_PROP_PATH_ALL_MODULES, AVP_PROP_LIGHT_NUMBER,
+    AVP_PROP_ENGINE_FLAGS, AVP_PROP_LOCAL_FLAGS,
     AVP_PROP_BRIGHTNESS, AVP_PROP_SPREAD, AVP_PROP_RANGE,
     AVP_PROP_WP_MODULE_INDEX, AVP_PROP_WP_INDEX, AVP_PROP_WP_CENTRE,
     AVP_PROP_WP_MIN_EXTENTS, AVP_PROP_WP_MAX_EXTENTS,
@@ -61,6 +64,22 @@ from .parsers.lights import parse_stdlight
 # ---------------------------------------------------------------------------
 # Shared helpers
 # ---------------------------------------------------------------------------
+
+# AvP -> Blender axis conversion rotation (same matrix as shape_processor).
+_R_AXIS_MAT3 = Matrix.Rotation(-math.pi / 2.0, 3, 'X')
+
+
+def _matrix_to_quat(mat) -> tuple[float, float, float, float] | None:
+    """Convert an AvP fixed-point 3x3 matrix (ONE_FIXED=65536) to a
+    Blender quaternion (x, y, z, w); None for a zero matrix."""
+    if mat is None or len(mat) < 9 or all(v == 0 for v in mat[:9]):
+        return None
+    m = Matrix(((mat[0] / 65536.0, mat[1] / 65536.0, mat[2] / 65536.0),
+                (mat[3] / 65536.0, mat[4] / 65536.0, mat[5] / 65536.0),
+                (mat[6] / 65536.0, mat[7] / 65536.0, mat[8] / 65536.0)))
+    q = (_R_AXIS_MAT3 @ m @ _R_AXIS_MAT3.transposed()).to_quaternion()
+    return (q.x, q.y, q.z, q.w)
+
 
 def _apply_props(obj, props) -> None:
     """Assign custom properties, coercing unsupported types to str."""
@@ -106,14 +125,16 @@ def create_dummy_empties(dummies, base, scale, collection) -> int:
         text = parse_dumobjtx(tx[0]) if tx else ""
         loc = world_pos(p.location, scale)
         obj_name = _safe_name(base, "dummy", p.name, n)
+        bbox_lo, bbox_hi = _volume_corners(p.min_extents, p.max_extents,
+                                           scale)
         create_empty(obj_name, loc, p.orientation, display='CUBE',
                      collection=collection,
                      props={
                          AVP_PROP_TYPE:      AVP_TYPE_DUMMY,
                          AVP_PROP_NAME:      p.name,
                          AVP_PROP_TEXT:      text,
-                         AVP_PROP_BBOX_MIN:  str(p.min_extents),
-                         AVP_PROP_BBOX_MAX:  str(p.max_extents),
+                         AVP_PROP_BBOX_MIN:  bbox_lo,
+                         AVP_PROP_BBOX_MAX:  bbox_hi,
                      })
         n += 1
     return n
@@ -137,7 +158,8 @@ def create_placed_hierarchy_empties(placed, base, scale, collection) -> int:
                          AVP_PROP_TYPE:            AVP_TYPE_HIERARCHY,
                          AVP_PROP_NAME:            pi.name,
                          AVP_PROP_HIERARCHY_INDEX: pi.hierarchy_index,
-                         AVP_PROP_ID:              str(pi.id),
+                         AVP_PROP_ID:              tuple(pi.id),
+                         AVP_PROP_NUM_EXTRA:       pi.num_extra,
                      })
         n += 1
     return n
@@ -164,6 +186,8 @@ def create_avpgener_empties(generators, base, scale, collection) -> int:
             AVP_PROP_TYPE:       AVP_TYPE_GENERATOR,
             AVP_PROP_NAME:       p.name,
             AVP_PROP_GENER_TYPE: p.type,
+            AVP_PROP_GENER_SUBTYPE: p.subtype,
+            AVP_PROP_TEXID:      p.texid,
             AVP_PROP_FLAGS:      f"0x{p.flags:08x}",
         })
         collection.objects.link(e)
@@ -205,12 +229,12 @@ def create_avpstart_empties(starts, base, scale, collection) -> int:
         if not p:
             continue
         loc = world_pos(p.location, scale)
-        create_empty(f"{base}_pstart_{n:03d}", loc, None,
+        create_empty(f"{base}_pstart_{n:03d}", loc, _matrix_to_quat(p.matrix),
                      display='ARROWS', size=0.5 * max(scale, 0.1),
                      collection=collection,
                      props={
                          AVP_PROP_TYPE:      AVP_TYPE_PLAYER_START,
-                         AVP_PROP_MODULE_ID: str(p.module_id),
+                         AVP_PROP_MODULE_ID: tuple(p.module_id),
                      })
         n += 1
     return n
@@ -229,6 +253,10 @@ def create_camorign_empties(cams, base, scale, collection) -> int:
         e.empty_display_type = 'ARROWS'
         e.empty_display_size = 1.0 * max(scale, 0.1)
         e.location = loc
+        quat = _matrix_to_quat(p.matrix)
+        if quat is not None:
+            e.rotation_mode = 'QUATERNION'
+            e.rotation_quaternion = Quaternion(quat)
         _apply_props(e, {AVP_PROP_TYPE: AVP_TYPE_CAMERA_ORIGIN})
         collection.objects.link(e)
         n += 1
@@ -280,6 +308,7 @@ def create_path_curves(paths, base, scale, collection, obj_by_index=None) -> int
         obj = bpy.data.objects.new(obj_name, curve_data)
         modules = ",".join(str(pt.module) for pt, _ in located)
         flags = ",".join(str(pt.flags) for pt, _ in located)
+        all_modules = ",".join(str(pt.module) for pt in p.points)
         _apply_props(obj, {
             AVP_PROP_TYPE:        AVP_TYPE_PATH,
             AVP_PROP_NAME:        p.name,
@@ -287,6 +316,7 @@ def create_path_curves(paths, base, scale, collection, obj_by_index=None) -> int
             AVP_PROP_FLAGS:       p.flags,
             AVP_PROP_NUM_POINTS:  len(located),
             AVP_PROP_MODULE_INDEX: modules,
+            AVP_PROP_PATH_ALL_MODULES: all_modules,
             AVP_PROP_POINT_FLAGS: flags,
         })
         collection.objects.link(obj)
@@ -319,15 +349,17 @@ def create_waypoint_objects(groups, base, scale, collection) -> int:
             # Cube display size is a half-extent, matching min/max.
             e.empty_display_size = half * scale if scale > 0 else half
             e.location = (vx, vy, vz)
+            wp_lo, wp_hi = _volume_corners(wp.min_extents, wp.max_extents,
+                                           scale)
             props = {
                 AVP_PROP_TYPE:            AVP_TYPE_WAYPOINT,
                 AVP_PROP_NAME:            grp.module_tag,
                 AVP_PROP_FLAGS:           wp.flags,
                 AVP_PROP_WP_MODULE_INDEX: grp.module_index,
                 AVP_PROP_WP_INDEX:        wp.index,
-                AVP_PROP_WP_CENTRE:       str(wp.centre),
-                AVP_PROP_WP_MIN_EXTENTS:  str(wp.min_extents),
-                AVP_PROP_WP_MAX_EXTENTS:  str(wp.max_extents),
+                AVP_PROP_WP_CENTRE:       world_pos(wp.centre, scale),
+                AVP_PROP_WP_MIN_EXTENTS:  wp_lo,
+                AVP_PROP_WP_MAX_EXTENTS:  wp_hi,
             }
             if wp.links:
                 # Comma-separated indices: readable in the UI and cheap to
@@ -371,6 +403,9 @@ def create_lights_from_lightset(lightset_data, base, scale, collection) -> int:
         lo.location = (vx * scale, vy * scale, vz * scale)
         _apply_props(lo, {
             AVP_PROP_TYPE:       AVP_TYPE_LIGHT,
+            AVP_PROP_LIGHT_NUMBER: p.light_number,
+            AVP_PROP_ENGINE_FLAGS: p.engine_flags,
+            AVP_PROP_LOCAL_FLAGS:  p.local_flags,
             AVP_PROP_BRIGHTNESS: p.brightness,
             AVP_PROP_SPREAD:     spread,
             AVP_PROP_RANGE:      p.range,

@@ -1,0 +1,125 @@
+"""Tests for Custom Properties coverage (phase T4).
+
+Creators are exercised with synthetic payloads; assertions check the
+props actually landing on Blender objects (including rotations from
+AVPSTART/CAMORIGN matrices and numeric-tuple bbox/extent formats).
+"""
+
+from __future__ import annotations
+
+import struct
+import unittest
+from types import SimpleNamespace
+
+import bpy
+
+from avp_rif_importer.chunk_ids import Chunk
+from avp_rif_importer.empties import (
+    create_avpgener_empties, create_avpstart_empties, create_camorign_empties,
+    create_dummy_empties, create_lights_from_lightset, create_path_curves,
+)
+
+from ._helpers import make_chunk
+from .test_parsers_markers import (
+    _make_avpgener, _make_avpstart, _make_camorign, _make_dumobjdt,
+    _make_path_point, _make_avppath2,
+)
+
+
+class _ColCase(unittest.TestCase):
+    def setUp(self):
+        self.col = bpy.data.collections.new("zztestprops")
+        bpy.context.scene.collection.children.link(self.col)
+
+    def tearDown(self):
+        for obj in list(self.col.objects):
+            bpy.data.objects.remove(obj, do_unlink=True)
+        bpy.data.collections.remove(self.col)
+
+    def only(self):
+        objs = list(self.col.objects)
+        self.assertEqual(len(objs), 1)
+        return objs[0]
+
+
+# Yaw +90 degrees in AvP fixed point (row-major): x -> -z, z -> x (sign
+# conventions aside, it is a non-identity rotation about the up axis).
+YAW90 = (0, 0, 65536, 0, 65536, 0, -65536, 0, 0)
+
+
+class TestMatrixRotations(_ColCase):
+    def test_avpstart_rotation_applied(self):
+        n = create_avpstart_empties(
+            [_make_avpstart(loc=(0, 0, 0), mat=YAW90, module_id=(3, 4))],
+            "t", 0.001, self.col)
+        self.assertEqual(n, 1)
+        obj = self.only()
+        self.assertLess(abs(obj.rotation_quaternion.w), 0.999)
+        self.assertEqual(tuple(obj["avp_module_id"]), (3, 4))
+
+    def test_camorign_rotation_applied(self):
+        n = create_camorign_empties(
+            [_make_camorign(loc=(0.0, 0.0, 0.0), mat=YAW90)],
+            "t", 0.001, self.col)
+        self.assertEqual(n, 1)
+        obj = self.only()
+        self.assertLess(abs(obj.rotation_quaternion.w), 0.999)
+
+
+class TestGeneratorAndLightsProps(_ColCase):
+    def test_generator_subtype_texid(self):
+        create_avpgener_empties(
+            [_make_avpgener(name="gen1", gtype=2, texid=7, subtype=9)],
+            "t", 0.001, self.col)
+        obj = self.only()
+        self.assertEqual(obj["avp_gener_subtype"], 9)
+        self.assertEqual(obj["avp_texid"], 7)
+
+    def test_light_identity_props(self):
+        data = bytearray(76)
+        struct.pack_into("<i", data, 0, 42)          # light_number
+        struct.pack_into("<iii", data, 4, 0, 0, 0)   # location
+        struct.pack_into("<i", data, 52, 30000)      # brightness
+        struct.pack_into("<i", data, 56, 0)          # spread
+        struct.pack_into("<i", data, 60, 500)        # range
+        struct.pack_into("<I", data, 64, 0x00FF8040)
+        struct.pack_into("<i", data, 68, 17)         # engine flags
+        struct.pack_into("<i", data, 72, 5)          # local flags
+        payload = make_chunk(Chunk.STDLIGHT, bytes(data))
+        n = create_lights_from_lightset(payload, "t", 0.001, self.col)
+        self.assertEqual(n, 1)
+        obj = self.only()
+        self.assertEqual(obj["avp_light_number"], 42)
+        self.assertEqual(obj["avp_engine_flags"], 17)
+        self.assertEqual(obj["avp_local_flags"], 5)
+
+
+class TestNumericFormats(_ColCase):
+    def test_dummy_bbox_numeric(self):
+        group = {Chunk.DUMOBJDT: [_make_dumobjdt(
+            name="d1", min_ext=(-1000, -2000, -3000),
+            max_ext=(1000, 2000, 3000))]}
+        create_dummy_empties([group], "t", 0.001, self.col)
+        obj = self.only()
+        lo = tuple(obj["avp_bbox_min"])
+        hi = tuple(obj["avp_bbox_max"])
+        # axis conversion (x,z,-y)*scale, corners sorted per axis
+        self.assertEqual(lo, (-1.0, -3.0, -2.0))
+        self.assertEqual(hi, (1.0, 3.0, 2.0))
+
+    def test_path_all_modules_prop(self):
+        payload = _make_avppath2(
+            name="p1", path_id=3, flags=1,
+            points=[_make_path_point(module=1), _make_path_point(module=99),
+                    _make_path_point(module=2)])
+        by_index = {1: SimpleNamespace(pos=(0, 0, 0)),
+                    2: SimpleNamespace(pos=(1000, 0, 0))}
+        n = create_path_curves([payload], "t", 0.001, self.col, by_index)
+        self.assertEqual(n, 1)
+        obj = self.only()
+        self.assertEqual(obj["avp_path_all_modules"], "1,99,2")
+        self.assertEqual(obj["avp_module_index"], "1,2")
+
+
+if __name__ == "__main__":
+    unittest.main()

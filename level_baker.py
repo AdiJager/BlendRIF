@@ -30,6 +30,9 @@ import math
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
+from .props import (
+    AVP_PROP_TRACK_FLAGS, AVP_PROP_TRACK_SECTIONS, AVP_PROP_TRACK_TIMER,
+)
 from .utils import apply_axis, log
 from .parsers.level_track import parse_objtrak2, LevelTrack
 
@@ -90,6 +93,13 @@ def bake_level_tracks(scan, base: str, cols, scale: float,
         empty.empty_display_type = 'SPHERE'
         empty.empty_display_size = 0.5
         anim_col.objects.link(empty)
+        for _k, _v in ((AVP_PROP_TRACK_FLAGS, track.flags),
+                       (AVP_PROP_TRACK_TIMER, track.timer_start),
+                       (AVP_PROP_TRACK_SECTIONS, len(track.sections))):
+            try:
+                empty[_k] = _v
+            except (TypeError, ValueError):
+                pass
 
         action = bpy.data.actions.new(name)
         action.use_fake_user = True
