@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-26
+
+### Changed
+
+- **Import Fragments is off by default** (operator default and the
+  Default preset). Inline fragment meshes are opt-in; fragment
+  resources referenced by name are still imported.
+
 ## [1.4.1] - 2026-12-26
 
 ### Added

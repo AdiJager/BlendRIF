@@ -16,7 +16,7 @@ import math
 PRESET_ITEMS = [
     ("DEFAULT", "Default",
      "Balanced defaults: everything imported, Auto Smooth on, "
-     "fragment resources and inline fragments imported"),
+     "fragment resources imported (inline fragments off)"),
     ("FAST", "Fast (geometry only)",
      "Import only geometry - skip materials, markers, lights, animations, "
      "inline fragments and Auto Smooth"),
@@ -50,7 +50,7 @@ def apply_preset(self, context):
         self.diagnostics_mode = False
         self.import_morph = False
         self.pivot_mode = "GAME_PIVOT"
-        self.import_fragments = True
+        self.import_fragments = False
     elif p == "FAST":
         self.auto_smooth = False
         self.animate_objects = False

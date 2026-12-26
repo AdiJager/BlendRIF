@@ -76,7 +76,7 @@ class ImportContext:
     resource_scale: float | None = None
     # Gate for Stage 1e inline fragment meshes (named fragment
     # resources are imported regardless - they replace lost geometry).
-    import_fragments: bool = True
+    import_fragments: bool = False
     placed_positions: dict = field(default_factory=dict)
     all_objects: list = field(default_factory=list)   # list[ObjHead]
     warnings: list = field(default_factory=list)

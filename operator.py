@@ -151,7 +151,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                     "scene. Turn on when studying door animation or extracting "
                     "the alternate states")
     import_fragments: bpy.props.BoolProperty(
-        name="Import Fragments", default=True,
+        name="Import Fragments", default=False,
         description="Import inline fragment geometry (SHPFRAGS sub-shapes) "
                     "of placed shapes as extra meshes in a dedicated "
                     "Fragments collection, placed like their parent. These are "

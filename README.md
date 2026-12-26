@@ -163,7 +163,7 @@ geometry of shapes that morph (doors, hatches, the xenoborg room),
 placed like the parent shape and grouped in a dedicated
 `<level>_Morphs` collection so they stay apart from the level
 geometry.
-**Import Fragments** (on by default) adds the inline fragment geometry
+**Import Fragments** (off by default) adds the inline fragment geometry
 (`SHPFRAGS` sub-shapes) of placed shapes, placed like the parent shape
 into `<level>_Fragments`. Fragment resources referenced by name and
 other named unplaced shapes are imported regardless of this toggle.
