@@ -57,6 +57,8 @@ class Chunk:
     OBJHEAD1 = "OBJHEAD1"
     RIFFNAME = "RIFFNAME"
     EXTOBJNM = "EXTOBJNM"
+    OBJPRJDT = "OBJPRJDT"
+    AVPSTRAT = "AVPSTRAT"
 
     # --- markers ------------------------------------------------------
     DUMOBJDT = "DUMOBJDT"

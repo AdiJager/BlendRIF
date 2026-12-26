@@ -51,6 +51,7 @@ AVP_PROP_FRAG_LOC        = "avp_frag_loc"
 AVP_PROP_FRAG_PARENT     = "avp_frag_parent"
 AVP_PROP_FRAG_INDEX      = "avp_frag_index"
 AVP_PROP_RESOURCE_NAME   = "avp_resource_name"
+AVP_PROP_PICKUP_TYPE     = "avp_pickup_type"
 
 # --- Morph target props (SHPMORPH > SUBSHAPE geometry) -----------------
 AVP_PROP_MORPH_PARENT      = "avp_morph_parent"

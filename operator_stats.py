@@ -19,6 +19,10 @@ class ImportStats:
     """Counters for the geometry stage."""
     ok: int = 0
     placements_ok: int = 0      # placements that produced a mesh
+    placements_modules: int = 0  # of those: MODULE-flag placements
+    placements_doors: int = 0    # of those: morph-parent placements
+    placements_pickups: int = 0  # of those: AVPSTRAT pickup placements
+    placements_shapes: int = 0   # of those: remaining placements
     frag_resource_ok: int = 0   # FRGTYPSC-referenced unplaced shapes imported
     named_resource_ok: int = 0  # other named unplaced shapes imported
     skipped_no_shape: int = 0   # placement references a missing shape_id

@@ -387,6 +387,10 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             optional.add("fragments")
         if classification.named_indices:
             optional.add("orphans")
+        if not scan.char_bones:
+            # Geometry split subcollections (character imports keep
+            # bones directly in Geometry for Stage 1c / char_baker).
+            optional.update({"modules", "doors", "pickups", "shapes"})
         cols = create_import_collections(base, enable_optional=optional)
         log.info(f"Created collection: {cols['__main__'].name}")
 
@@ -438,7 +442,11 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         sub_timings = run_stage_geometry(
             scan, ctx, stats, cols["geometry"],
             frag_collection=cols.get("fragments"),
-            orphan_collection=cols.get("orphans"))
+            orphan_collection=cols.get("orphans"),
+            modules_collection=cols.get("modules"),
+            doors_collection=cols.get("doors"),
+            pickups_collection=cols.get("pickups"),
+            shapes_collection=cols.get("shapes"))
         state["timings"]["Stage 1 Geometry"] = time.perf_counter() - t
         if sub_timings:
             state["timings"]["  1a Parse"] = sub_timings["parse"]
@@ -472,7 +480,8 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             if "morphs" in cols:
                 counters.smooth += apply_auto_smooth(cols["morphs"],
                                                      self.auto_smooth_angle)
-            for extra in ("fragments", "orphans"):
+            for extra in ("fragments", "orphans", "modules", "doors",
+                          "pickups", "shapes"):
                 if extra in cols:
                     counters.smooth += apply_auto_smooth(
                         cols[extra], self.auto_smooth_angle)

@@ -16,7 +16,11 @@ from avp_rif_importer.parsers.fragments import (
     FragRefResolution, FragTypeResolution,
 )
 from avp_rif_importer.parsers.shapes import ObjHead, ShpHead
-from avp_rif_importer.stages_geometry import classify_unplaced_shapes
+from avp_rif_importer.chunks import parse_avpstrat
+from avp_rif_importer.collections_util import create_import_collections
+from avp_rif_importer.stages_geometry import (
+    classify_placement, classify_unplaced_shapes,
+)
 
 from ._helpers import cstr, make_chunk
 
@@ -82,6 +86,39 @@ class TestClassifyUnplaced(unittest.TestCase):
         self.assertNotIn(0, cls.frag_indices)
         self.assertNotIn(0, cls.named_indices)
         self.assertNotIn(0, cls.unnamed_indices)
+
+
+class TestClassifyPlacement(unittest.TestCase):
+    """Priority: Doors (morph parent) > Pickups > Modules > Shapes."""
+
+    def test_priorities(self):
+        self.assertEqual(classify_placement(0x200, True, True), "doors")
+        self.assertEqual(classify_placement(0x200, False, True), "pickups")
+        self.assertEqual(classify_placement(0x200, False, False), "modules")
+        self.assertEqual(classify_placement(0x400, False, False), "shapes")
+        self.assertEqual(classify_placement(0, False, False), "shapes")
+
+    def test_parse_avpstrat_retail_layout(self):
+        # ints: [0,0,62,0,0,2(Weapon),3,...] -> strategy@8=62, type@20=2
+        payload = b"".join(
+            (x).to_bytes(4, "little", signed=True)
+            for x in (0, 0, 62, 0, 0, 2, 3, 50, 0, 0, 0, 0))
+        self.assertEqual(parse_avpstrat(payload), (62, 2))
+        self.assertEqual(parse_avpstrat(b"\x00" * 10), (None, None))
+
+    def test_geometry_subcollections_nest_under_geometry(self):
+        import bpy
+
+        cols = create_import_collections(
+            "zztestsplit",
+            enable_optional={"modules", "doors", "pickups", "shapes"})
+        try:
+            geo_children = {c.name for c in cols["geometry"].children}
+            for key in ("modules", "doors", "pickups", "shapes"):
+                self.assertIn(cols[key].name, geo_children)
+        finally:
+            for col in list(cols.values()):
+                bpy.data.collections.remove(col)
 
 
 if __name__ == "__main__":

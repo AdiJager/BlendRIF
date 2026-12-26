@@ -87,6 +87,10 @@ because Blender keeps the previous module in memory until restart.
 Imported objects land in a `<filename>_<tag>` collection tree
 (`geometry`, `empties`, `lights`, `animations`, optionally
 `Fragments` and `OrphanResources`), so different imports stay separated.
+For level imports the `Geometry` collection is split into nested
+`Modules` (level architecture), `Doors` (morphing door/hatch shapes),
+`Pickups` (weapons, ammo and items) and `Shapes` (everything else
+placed); character imports keep their bones directly in `Geometry`.
 
 For character animations, the default sequence is unmuted on every
 bone — switch between sequences in the NLA editor to preview the rest.

@@ -30,6 +30,25 @@ OBJECT_FLAG_BASE_OBJECT   = 0x00000100
 OBJECT_FLAG_MODULE_OBJECT = 0x00000200
 OBJECT_FLAG_PLACED_OBJECT = 0x00000400
 
+# --- Pickup inanimate-object types (AVPSTRAT SimpleStrategy.Type) -------
+# INANIMATEOBJECT_TYPE in PVISIBLE.H:16-33. Only these types are pickups
+# routed to the Pickups collection; Static/Furniture are plain props.
+STRAT_NEW_SIMPLE_OBJECT = 62
+PICKUP_IOT_TYPES = {
+    2: "Weapon",
+    3: "Ammo",
+    4: "Health",
+    5: "Armour",
+    6: "Key",
+    7: "BoxedSentryGun",
+    8: "IRGoggles",
+    10: "DataTape",
+    11: "MTrackerUpgrade",
+    12: "PheromonePod",
+    13: "SpecialPickupObject",
+    15: "FieldCharge",
+}
+
 # --- Material defaults applied to every imported Principled BSDF -------
 MAGENTA = (1.0, 0.0, 1.0, 1.0)
 MAT_ROUGHNESS = 1.0
@@ -86,6 +105,12 @@ PIVOT_MODES = [
 
 COLLECTION_GROUPS = {
     "geometry":       "Geometry",
+    # Geometry split (nested under Geometry, non-character imports):
+    # placed objects by category - see stages_geometry.classify_placement.
+    "modules":        "Modules",
+    "doors":          "Doors",
+    "pickups":        "Pickups",
+    "shapes":         "Shapes",
     "dummies":        "Dummies",
     "hierarchies":    "Hierarchies",
     "generators":     "Generators",
@@ -111,4 +136,8 @@ COLLECTION_GROUPS = {
 # enabled (e.g. debug-only groups). Keys match COLLECTION_GROUPS; the
 # value here is the set of keys create_import_collections() skips unless
 # the caller passes them in enable_optional.
-OPTIONAL_COLLECTION_GROUPS = {"waypoints", "morphs", "fragments", "orphans"}
+OPTIONAL_COLLECTION_GROUPS = {"waypoints", "morphs", "fragments", "orphans",
+                              "modules", "doors", "pickups", "shapes"}
+
+# Geometry subcollections nested under the Geometry collection.
+GEOMETRY_SUBCOLLECTIONS = {"modules", "doors", "pickups", "shapes"}

@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import bpy
 
-from .config import COLLECTION_GROUPS, OPTIONAL_COLLECTION_GROUPS
+from .config import (
+    COLLECTION_GROUPS, GEOMETRY_SUBCOLLECTIONS, OPTIONAL_COLLECTION_GROUPS,
+)
 from .utils import log
 
 
@@ -27,7 +29,11 @@ def create_import_collections(base: str, enable_optional: set[str] | None = None
         if key in OPTIONAL_COLLECTION_GROUPS and key not in enabled:
             continue
         sub = bpy.data.collections.new(f"{base}_{suffix}")
-        main.children.link(sub)
+        # Geometry subcollections nest under the Geometry collection;
+        # everything else hangs directly off the main collection.
+        parent = result.get("geometry", main) \
+            if key in GEOMETRY_SUBCOLLECTIONS else main
+        parent.children.link(sub)
         result[key] = sub
     return result
 

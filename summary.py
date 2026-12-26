@@ -59,6 +59,13 @@ def print_summary(op, scan, state, counters, ctx):
     log.info(f"  Placements in RIF:    {n_placements}")
     log.info(f"  Objects created:      {stats.ok}")
     log.info(f"    from placements:    {stats.placements_ok}")
+    if stats.placements_modules or stats.placements_doors \
+            or stats.placements_pickups or stats.placements_shapes:
+        log.info(
+            f"      modules={stats.placements_modules} "
+            f"doors={stats.placements_doors} "
+            f"pickups={stats.placements_pickups} "
+            f"shapes={stats.placements_shapes}")
     if stats.frag_resource_ok:
         log.info(f"    fragment resources: {stats.frag_resource_ok}")
     if stats.named_resource_ok:

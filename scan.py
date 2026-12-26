@@ -47,6 +47,7 @@ from .chunks import (
     collect_rebshape, collect_rbobject,
 )
 from .chunk_ids import Chunk
+from .config import PICKUP_IOT_TYPES, STRAT_NEW_SIMPLE_OBJECT
 from .utils import log
 from .materials import build_matchimg_index
 from .parsers.bitmaps import parse_bitmap_list, parse_matchimg, parse_clrlookp
@@ -141,6 +142,9 @@ class ScanResult:
     shapes: list = field(default_factory=list)          # list[ShapeGroup]
     shape_headers: list = field(default_factory=list)   # list[ShpHead|None]
     objects: list = field(default_factory=list)         # list[ObjectGroup]
+    # Placement index (into all_obj_headers) -> IOT type, for placements
+    # whose AVPSTRAT is StratNewSimpleObject with a pickup IOT type.
+    pickup_types: dict = field(default_factory=dict)    # int -> int
     # Multi-map, one entry per unique shape_id, each holding every
     # ObjHead that references it. All placements are preserved.
     id_to_objs: dict = field(default_factory=dict)      # int -> list[ObjHead]
@@ -317,6 +321,9 @@ class RifScanner:
             if oh is None:
                 continue
             scan.all_obj_headers.append(oh)
+            if (og.avpstrat_strategy == STRAT_NEW_SIMPLE_OBJECT
+                    and og.avpstrat_type in PICKUP_IOT_TYPES):
+                scan.pickup_types[len(scan.all_obj_headers) - 1] = og.avpstrat_type
             if oh.shape_id >= 0:
                 scan.id_to_objs.setdefault(oh.shape_id, []).append(oh)
             if oh.tag:

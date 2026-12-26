@@ -50,11 +50,13 @@ from mathutils import Matrix, Quaternion, Vector
 
 from dataclasses import dataclass
 
+from .config import OBJECT_FLAG_MODULE_OBJECT, PICKUP_IOT_TYPES
 from .parsers.fragments import registered_shape_name
 from .props import AVP_PROP_MORPH_INDEX, AVP_PROP_MORPH_PARENT, AVP_PROP_TYPE
 from .props import (
     AVP_PROP_FRAG_COUNT, AVP_PROP_FRAG_INDEX, AVP_PROP_FRAG_LOC,
-    AVP_PROP_FRAG_PARENT, AVP_PROP_FRAG_TYPE, AVP_PROP_RESOURCE_NAME,
+    AVP_PROP_FRAG_PARENT, AVP_PROP_FRAG_TYPE, AVP_PROP_PICKUP_TYPE,
+    AVP_PROP_RESOURCE_NAME,
     AVP_TYPE_FRAGMENT, AVP_TYPE_MORPH, AVP_TYPE_NAMED_RESOURCE,
 )
 from .shape_processor import process_shape
@@ -137,8 +139,27 @@ def _apply_parent_frag_props(scan, shp_idx: int, obj) -> None:
     _set_prop(obj, AVP_PROP_FRAG_COUNT, _frag_count_for_parent(scan, sf))
 
 
+def classify_placement(flags: int, is_morph_parent: bool,
+                       is_pickup: bool) -> str:
+    """Geometry-split category of one placement.
+
+    Priority: Doors (morph parent) > Pickups (AVPSTRAT pickup type)
+    > Modules (MODULE flag) > Shapes (everything else). Retail
+    counts: Doors 760, Pickups 999, Modules 12049, Shapes 7291.
+    """
+    if is_morph_parent:
+        return "doors"
+    if is_pickup:
+        return "pickups"
+    if flags & OBJECT_FLAG_MODULE_OBJECT:
+        return "modules"
+    return "shapes"
+
+
 def run_stage_geometry(scan, ctx, stats, geometry_collection,
-                       frag_collection=None, orphan_collection=None):
+                       frag_collection=None, orphan_collection=None,
+                       modules_collection=None, doors_collection=None,
+                       pickups_collection=None, shapes_collection=None):
     """Import every placement, then unplaced shapes; returns sub-timings.
 
     Unplaced shapes follow classify_unplaced_shapes: fragment
@@ -164,6 +185,26 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                             f"{shape_by_id[h.file_id_num]} and {i})")
             shape_by_id[h.file_id_num] = i
 
+    # Geometry split routing (level imports only; character imports
+    # keep everything directly in the Geometry collection because
+    # Stage 1c / char_baker look bones up there).
+    morph_shape_ids = {mg.parent_shape_id for mg in scan.morph_groups}
+    morph_parent_idx = {
+        i for i, h in enumerate(scan.shape_headers)
+        if h is not None and h.file_id_num in morph_shape_ids}
+    cat_collections = {
+        "modules": modules_collection or geometry_collection,
+        "doors": doors_collection or geometry_collection,
+        "pickups": pickups_collection or geometry_collection,
+        "shapes": shapes_collection or geometry_collection,
+    }
+    cat_counter = {
+        "modules": "placements_modules",
+        "doors": "placements_doors",
+        "pickups": "placements_pickups",
+        "shapes": "placements_shapes",
+    }
+
     wm = bpy.context.window_manager
     use_progress = hasattr(wm, "progress_begin") and placements
     if use_progress:
@@ -181,12 +222,23 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                 continue
 
             g = shapes[shp_idx]
+            if ctx.character_mode:
+                cat_key = "geometry"
+                target = geometry_collection
+            else:
+                cat_key = classify_placement(
+                    oh.flags, shp_idx in morph_parent_idx,
+                    i in scan.pickup_types)
+                target = cat_collections[cat_key]
             try:
-                name = process_shape(g, oh, i, ctx, geometry_collection,
+                name = process_shape(g, oh, i, ctx, target,
                                      sub_timings)
                 if name:
                     stats.ok += 1
                     stats.placements_ok += 1
+                    if cat_key in cat_counter:
+                        attr = cat_counter[cat_key]
+                        setattr(stats, attr, getattr(stats, attr) + 1)
                     # Double-import safety: fetch from the collection we
                     # just linked into, not from bpy.data.objects by
                     # name. On a second import the object name gets a
@@ -195,11 +247,15 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                     # would land on the wrong mesh and Stage 1c (which
                     # matches by avp_tag) would silently find only the
                     # first-import copies.
-                    obj = geometry_collection.objects.get(name)
+                    obj = target.objects.get(name)
                     if obj is not None and oh.tag:
                         obj["avp_tag"] = oh.tag
                     if obj is not None:
                         _apply_parent_frag_props(scan, shp_idx, obj)
+                        if cat_key == "pickups":
+                            _set_prop(obj, AVP_PROP_PICKUP_TYPE,
+                                      PICKUP_IOT_TYPES.get(
+                                          scan.pickup_types.get(i), ""))
                 else:
                     stats.skipped_nogeom += 1
                     log.warning(f"  [{i:03d}] no geometry "

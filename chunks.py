@@ -52,6 +52,27 @@ class ShapeGroup:
 class ObjectGroup:
     """Raw payloads of the chunks that make up one RBOBJECT."""
     head: bytes | None = None       # OBJHEAD1
+    # AVPSTRAT (inside OBJPRJDT) fields, retail layout: strategy id at
+    # payload offset 8, IOT type at offset 20 (see parse_avpstrat).
+    avpstrat_strategy: int | None = None
+    avpstrat_type: int | None = None
+
+
+def parse_avpstrat(payload: bytes) -> tuple[int | None, int | None]:
+    """Extract (StrategyType, IOT Type) from an AVPSTRAT payload.
+
+    Retail layout measured on shipped levels: strategy id (62 =
+    StratNewSimpleObject) at offset 8, SimpleStrategy Type at offset
+    20. The game loader reads from a pointer 8 bytes before this
+    payload (STRACHNK.CPP:36-37 hands over `data` with the chunk
+    header included), which is why its offsets are 0 and 12 in source.
+    Returns (None, None) for short payloads.
+    """
+    if len(payload) < 24:
+        return None, None
+    strategy = struct.unpack_from("<i", payload, 8)[0]
+    iot_type = struct.unpack_from("<i", payload, 20)[0]
+    return strategy, iot_type
 
 
 def _first(lst: list[bytes] | None) -> bytes | None:
@@ -214,11 +235,25 @@ def collect_rebshape(decoded: bytes,
     ]
 
 
+def _avpstrat_fields(group: dict) -> tuple[int | None, int | None]:
+    """(strategy, iot_type) from OBJPRJDT > AVPSTRAT of one RBOBJECT."""
+    for pd in group.get(Chunk.OBJPRJDT) or []:
+        for cid, cdata in parse_chunks(pd, quiet=True) or []:
+            if cid == Chunk.AVPSTRAT:
+                return parse_avpstrat(cdata)
+    return None, None
+
+
 def collect_rbobject(decoded: bytes,
                      resync_max: int = 64) -> list[ObjectGroup]:
     """Return every RBOBJECT in `decoded` as a typed ObjectGroup."""
     raw_groups = walk_chunks(decoded,
                              lambda ids: Chunk.OBJHEAD1 in ids,
                              resync_max=resync_max)
-    return [ObjectGroup(head=_first(g.get(Chunk.OBJHEAD1)))
-            for g in raw_groups]
+    out: list[ObjectGroup] = []
+    for g in raw_groups:
+        strategy, iot_type = _avpstrat_fields(g)
+        out.append(ObjectGroup(head=_first(g.get(Chunk.OBJHEAD1)),
+                               avpstrat_strategy=strategy,
+                               avpstrat_type=iot_type))
+    return out

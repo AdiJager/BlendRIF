@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-26
+
+### Added
+
+- **Geometry is split into Modules / Doors / Pickups / Shapes.**
+  Placed objects now land in nested subcollections under `Geometry`:
+  morphing door/hatch shapes in `Doors`, weapons/ammo/items (read from
+  the object's `AVPSTRAT` pickup type) in `Pickups`, module-flagged
+  architecture in `Modules`, and everything else in `Shapes`.
+  Character imports are unchanged (bones stay in `Geometry`).
+
 ## [1.4.0] - 2026-12-25
 
 ### Added
