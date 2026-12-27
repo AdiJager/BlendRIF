@@ -62,7 +62,8 @@ from .props import AVP_PROP_MORPH_INDEX, AVP_PROP_MORPH_PARENT, AVP_PROP_TYPE
 from .props import (
     AVP_PROP_FRAG_COUNT, AVP_PROP_FRAG_INDEX, AVP_PROP_FRAG_LOC,
     AVP_PROP_FRAG_PARENT, AVP_PROP_FRAG_TYPE, AVP_PROP_INDEX,
-    AVP_PROP_OBJ_FLAGS, AVP_PROP_PICKUP_TYPE, AVP_PROP_RESOURCE_NAME,
+    AVP_PROP_MOD_FLAGS, AVP_PROP_NOTES, AVP_PROP_OBJ_FLAGS,
+    AVP_PROP_PICKUP_TYPE, AVP_PROP_RESOURCE_NAME,
     AVP_PROP_SHAPE_ID,
     AVP_TYPE_FRAGMENT, AVP_TYPE_MORPH, AVP_TYPE_NAMED_RESOURCE,
 )
@@ -280,6 +281,11 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                         _set_prop(obj, AVP_PROP_INDEX, oh.index_num)
                         _set_prop(obj, AVP_PROP_SHAPE_ID, oh.shape_id)
                         _set_prop(obj, AVP_PROP_OBJ_FLAGS, oh.flags)
+                        if i in scan.notes:
+                            _set_prop(obj, AVP_PROP_NOTES, scan.notes[i])
+                        if i in scan.modflags:
+                            _set_prop(obj, AVP_PROP_MOD_FLAGS,
+                                      scan.modflags[i])
                     if obj is not None:
                         _apply_parent_frag_props(scan, shp_idx, obj)
                         if cat_key == "pickups":

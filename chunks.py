@@ -57,6 +57,8 @@ class ObjectGroup:
     avpstrat_strategy: int | None = None
     avpstrat_type: int | None = None
     avpstrat: bytes | None = None       # raw AVPSTRAT payload
+    notes: str | None = None            # OBJNOTES designer note text
+    modflags: int | None = None         # MODFLAGS flags (MODULEDT child)
 
 
 def parse_avpstrat(payload: bytes) -> tuple[int | None, int | None]:
@@ -236,6 +238,37 @@ def collect_rebshape(decoded: bytes,
     ]
 
 
+def parse_modflags(payload: bytes) -> int | None:
+    """MODFLAGS payload: Flags int32 at offset 0 (spare at 4).
+
+    The game ORs Flags into the module's m_flags
+    (Projload.cpp:2402-2404); bit meanings are not named in the
+    headers, so the raw integer is kept.
+    """
+    if len(payload) < 4:
+        return None
+    return struct.unpack_from("<i", payload, 0)[0]
+
+
+def _objnotes(group: dict) -> str | None:
+    """Designer note text from OBINTDT > OBJNOTES, or None."""
+    for pd in group.get(Chunk.OBINTDT) or []:
+        for cid, cdata in parse_chunks(pd, quiet=True) or []:
+            if cid == Chunk.OBJNOTES:
+                text = cdata.split(b"\x00")[0].decode("latin-1").strip()
+                return text or None
+    return None
+
+
+def _modflags(group: dict) -> int | None:
+    """MODFLAGS int from MODULEDT children, or None."""
+    for md in group.get(Chunk.MODULEDT) or []:
+        for cid, cdata in parse_chunks(md, quiet=True) or []:
+            if cid == Chunk.MODFLAGS:
+                return parse_modflags(cdata)
+    return None
+
+
 def _avpstrat_fields(group: dict) -> tuple[int | None, int | None, bytes | None]:
     """(strategy, iot_type, payload) from OBJPRJDT > AVPSTRAT."""
     for pd in group.get(Chunk.OBJPRJDT) or []:
@@ -258,5 +291,7 @@ def collect_rbobject(decoded: bytes,
         out.append(ObjectGroup(head=_first(g.get(Chunk.OBJHEAD1)),
                                avpstrat_strategy=strategy,
                                avpstrat_type=iot_type,
-                               avpstrat=payload))
+                               avpstrat=payload,
+                               notes=_objnotes(g),
+                               modflags=_modflags(g)))
     return out

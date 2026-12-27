@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-27
+
+### Added
+
+- **Designer notes and module flags as properties.** Object notes
+  (`OBJNOTES`) are stored as `avp_notes` on placed objects, and module
+  flags (`MODFLAGS`) as `avp_mod_flags` on module meshes.
+
 ## [1.6.0] - 2026-12-27
 
 ### Added

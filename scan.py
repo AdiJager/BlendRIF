@@ -161,6 +161,9 @@ class ScanResult:
     pickup_types: dict = field(default_factory=dict)    # int -> int
     # Placement index -> parsed switch/death-volume strategy (T1 parsers).
     switch_info: dict = field(default_factory=dict)     # int -> strategy dataclass
+    # Placement index -> designer note text (OBJNOTES) / module flags.
+    notes: dict = field(default_factory=dict)           # int -> str
+    modflags: dict = field(default_factory=dict)        # int -> int
     # Virtual objects (SPECLOBJ > VIOBJECT) with their strategies.
     virtual_objects: list = field(default_factory=list)  # list[VirtualObject]
     # Multi-map, one entry per unique shape_id, each holding every
@@ -346,6 +349,10 @@ class RifScanner:
                 parsed_switch = parse_strategy_switch(og.avpstrat)
                 if parsed_switch is not None:
                     scan.switch_info[len(scan.all_obj_headers) - 1] = parsed_switch
+            if og.notes:
+                scan.notes[len(scan.all_obj_headers) - 1] = og.notes
+            if og.modflags is not None:
+                scan.modflags[len(scan.all_obj_headers) - 1] = og.modflags
             if oh.shape_id >= 0:
                 scan.id_to_objs.setdefault(oh.shape_id, []).append(oh)
             if oh.tag:

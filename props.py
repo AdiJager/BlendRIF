@@ -66,6 +66,8 @@ AVP_PROP_FRAG_PARENT     = "avp_frag_parent"
 AVP_PROP_FRAG_INDEX      = "avp_frag_index"
 AVP_PROP_RESOURCE_NAME   = "avp_resource_name"
 AVP_PROP_PICKUP_TYPE     = "avp_pickup_type"
+AVP_PROP_NOTES           = "avp_notes"
+AVP_PROP_MOD_FLAGS       = "avp_mod_flags"
 
 # --- Switch / kill-zone props (AVPSTRAT strategies) -----------------------
 AVP_PROP_SWITCH_KIND     = "avp_switch_kind"
