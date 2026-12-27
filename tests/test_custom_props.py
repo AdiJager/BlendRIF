@@ -75,6 +75,33 @@ class TestGeneratorAndLightsProps(_ColCase):
         self.assertEqual(obj["avp_gener_subtype"], 9)
         self.assertEqual(obj["avp_texid"], 7)
 
+    def test_generator_extras_props(self):
+        from avp_rif_importer.parsers.markers import parse_genexset, parse_avpgenex
+
+        weights = list(range(15))
+        ex_payload = struct.pack("<ii", 100, 5) + bytes([9, 0, 0, 0]) \
+            + struct.pack("<ii", 0, 0) + struct.pack("<i", 64) \
+            + struct.pack("<15i", *weights)
+        ex = parse_genexset(ex_payload)
+        self.assertIsNotNone(ex)
+        self.assertEqual((ex.generation_rate, ex.rate_increase, ex.limit),
+                         (100, 5, 9))
+        self.assertEqual(ex.weights, tuple(weights))
+
+        name, parsed = parse_avpgenex(
+            make_chunk(Chunk.AVPGENNM, b"gen1\x00")
+            + make_chunk(Chunk.GENEXSET, ex_payload))
+        self.assertEqual(name, "gen1")
+        self.assertIsNotNone(parsed)
+
+        create_avpgener_empties(
+            [_make_avpgener(name="gen1")],
+            "t", 0.001, self.col, extras={"gen1": parsed})
+        obj = self.only()
+        self.assertEqual(obj["avp_genex_rate"], 100)
+        self.assertEqual(obj["avp_genex_limit"], 9)
+        self.assertEqual(tuple(obj["avp_genex_weights"]), tuple(weights))
+
     def test_light_identity_props(self):
         data = bytearray(76)
         struct.pack_into("<i", data, 0, 42)          # light_number

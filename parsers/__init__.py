@@ -27,10 +27,10 @@ from .lights import StdLight, parse_stdlight
 from .level_track import TrackSection, LevelTrack, parse_objtrak2
 from .markers import (
     DumObj, PlachId, AvpGener, SoundOb2, AvpStart, CamOrign,
-    PathPoint, AvpPath2,
+    PathPoint, AvpPath2, GenExSet,
     parse_dumobjdt, parse_dumobjtx, parse_plachidt,
     parse_avpgener, parse_soundob2, parse_avpstart,
-    parse_camorign, parse_avppath2,
+    parse_camorign, parse_avppath2, parse_genexset, parse_avpgenex,
 )
 from .waypoints import (
     WaypointLink, Waypoint, ModuleWaypoints,
@@ -69,10 +69,10 @@ __all__ = [
     "TrackSection", "LevelTrack", "parse_objtrak2",
     # markers
     "DumObj", "PlachId", "AvpGener", "SoundOb2", "AvpStart", "CamOrign",
-    "PathPoint", "AvpPath2",
+    "PathPoint", "AvpPath2", "GenExSet",
     "parse_dumobjdt", "parse_dumobjtx", "parse_plachidt",
     "parse_avpgener", "parse_soundob2", "parse_avpstart",
-    "parse_camorign", "parse_avppath2",
+    "parse_camorign", "parse_avppath2", "parse_genexset", "parse_avpgenex",
     # waypoints
     "WaypointLink", "Waypoint", "ModuleWaypoints",
     "parse_waypoint", "first_ground_index", "split_alien_waypoints",

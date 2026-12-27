@@ -16,6 +16,7 @@ import struct
 from dataclasses import dataclass, field
 
 from ..binary_reader import BinaryReader
+from ..chunks import parse_chunks
 from ..utils import log
 
 
@@ -80,6 +81,23 @@ class AvpGener:
     texid: int
     subtype: int
     name: str
+
+
+@dataclass
+class GenExSet:
+    """GENEXSET payload: spawn pacing plus per-type NPC weights.
+
+    Layout (AVPCHUNK.CPP:319-339): GenerationRate i32, GenRateIncrease
+    i32, GenLimit u8 (+3 pad), spare1/spare2 i32, then the weights
+    block: data_size i32 followed by 15 weight ints (PulseMarine,
+    FlameMarine, SmartMarine, SadarMarine, GrenadeMarine,
+    MinigunMarine, ShotgunCiv, PistolCiv, FlameCiv, UnarmedCiv,
+    MolotovCiv, Alien, PredAlien, Praetorian, PistolMarine).
+    """
+    generation_rate: int
+    rate_increase: int
+    limit: int
+    weights: tuple[int, ...] = ()
 
 
 @dataclass
@@ -208,6 +226,48 @@ def parse_avpgener(data: bytes) -> AvpGener | None:
     except (struct.error, IndexError) as e:
         log.warning(f"parse_avpgener: {type(e).__name__}: {e}")
         return None
+
+
+def parse_genexset(data: bytes) -> GenExSet | None:
+    """Parse a GENEXSET payload; weights beyond the payload stay empty."""
+    if len(data) < 20:
+        return None
+    try:
+        rate, inc = struct.unpack_from("<ii", data, 0)
+        limit = data[8]
+        weights: tuple[int, ...] = ()
+        if len(data) >= 24:
+            (data_size,) = struct.unpack_from("<i", data, 20)
+            n = min(15, max(0, (data_size - 4) // 4),
+                    (len(data) - 24) // 4)
+            if n > 0:
+                weights = struct.unpack_from(f"<{n}i", data, 24)
+        return GenExSet(generation_rate=rate, rate_increase=inc,
+                        limit=limit, weights=weights)
+    except (struct.error, IndexError) as e:
+        log.warning(f"parse_genexset: {type(e).__name__}: {e}")
+        return None
+
+
+def parse_avpgenex(data: bytes) -> tuple[str | None, GenExSet | None]:
+    """Parse an AVPGENEX payload -> (generator name, GenExSet|None).
+
+    The name comes from the AVPGENNM child (the generator this extra
+    data belongs to); GENEXSET carries the pacing/weights. Parsed with
+    the generic chunk walker because AVPGENEX has no fixed header.
+    """
+    children = parse_chunks(data, quiet=True)
+    if children is None:
+        return None, None
+    name: str | None = None
+    settings: GenExSet | None = None
+    for cid, cdata in children:
+        if cid == "AVPGENNM":
+            text = cdata.split(b"\x00")[0].decode("ascii", errors="replace")
+            name = text or None
+        elif cid == "GENEXSET":
+            settings = parse_genexset(cdata)
+    return name, settings
 
 
 def parse_soundob2(data: bytes) -> SoundOb2 | None:

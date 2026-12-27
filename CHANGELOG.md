@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-27
+
+### Added
+
+- **Generator extended settings.** `GENEXSET` pacing/limit and the
+  per-type spawn weights (`AVPGENEX`, matched to generators by name)
+  are imported as `avp_genex_*` properties on generator empties.
+
 ## [1.6.1] - 2026-12-27
 
 ### Added

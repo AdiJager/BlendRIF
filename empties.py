@@ -33,6 +33,8 @@ from .props import (
     AVP_PROP_MODULE_ID, AVP_PROP_NUM_POINTS,
     AVP_PROP_MODULE_INDEX, AVP_PROP_POINT_FLAGS,
     AVP_PROP_GENER_SUBTYPE, AVP_PROP_TEXID, AVP_PROP_NUM_EXTRA,
+    AVP_PROP_GENEX_RATE, AVP_PROP_GENEX_RATE_INC, AVP_PROP_GENEX_LIMIT,
+    AVP_PROP_GENEX_WEIGHTS,
     AVP_PROP_PATH_ALL_MODULES, AVP_PROP_LIGHT_NUMBER,
     AVP_PROP_ENGINE_FLAGS, AVP_PROP_LOCAL_FLAGS,
     AVP_PROP_BRIGHTNESS, AVP_PROP_SPREAD, AVP_PROP_RANGE,
@@ -171,7 +173,8 @@ def create_placed_hierarchy_empties(placed, base, scale, collection) -> int:
     return n
 
 
-def create_avpgener_empties(generators, base, scale, collection) -> int:
+def create_avpgener_empties(generators, base, scale, collection,
+                            extras=None) -> int:
     """Create one sphere empty per AVPGENER record; returns the count created."""
     n = 0
     for g in generators:
@@ -188,14 +191,21 @@ def create_avpgener_empties(generators, base, scale, collection) -> int:
         e.empty_display_size = 1.0 * max(scale, 0.1)
         e.location = loc
         e.rotation_euler = (0, angle_rad, 0)
-        _apply_props(e, {
+        props = {
             AVP_PROP_TYPE:       AVP_TYPE_GENERATOR,
             AVP_PROP_NAME:       p.name,
             AVP_PROP_GENER_TYPE: p.type,
             AVP_PROP_GENER_SUBTYPE: p.subtype,
             AVP_PROP_TEXID:      p.texid,
             AVP_PROP_FLAGS:      f"0x{p.flags:08x}",
-        })
+        }
+        if extras and p.name in extras:
+            ex = extras[p.name]
+            props[AVP_PROP_GENEX_RATE] = ex.generation_rate
+            props[AVP_PROP_GENEX_RATE_INC] = ex.rate_increase
+            props[AVP_PROP_GENEX_LIMIT] = ex.limit
+            props[AVP_PROP_GENEX_WEIGHTS] = tuple(ex.weights)
+        _apply_props(e, props)
         collection.objects.link(e)
         n += 1
     return n

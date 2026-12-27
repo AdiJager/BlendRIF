@@ -52,7 +52,7 @@ from .utils import log
 from .materials import build_matchimg_index
 from .parsers.bitmaps import parse_bitmap_list, parse_matchimg, parse_clrlookp
 from .parsers.shapes import parse_shphead1, parse_objhead1, parse_shpmorph
-from .parsers.markers import parse_plachidt
+from .parsers.markers import parse_avpgenex, parse_plachidt
 from .parsers.waypoints import parse_waypoint, split_alien_waypoints
 from .parsers.fragments import (
     parse_fragtype, parse_shpfrags,
@@ -176,6 +176,8 @@ class ScanResult:
     placed_positions: dict = field(default_factory=dict)
     n_plach_hit: int = 0
     avpgener_list: list = field(default_factory=list)
+    # Generator name -> GenExSet (AVPGENEX extras, matched by AVPGENNM).
+    generator_extras: dict = field(default_factory=dict)
     sound_list: list = field(default_factory=list)
     pstart_list: list = field(default_factory=list)
     camorign_list: list = field(default_factory=list)
@@ -407,6 +409,11 @@ class RifScanner:
                     vo = self._parse_virtual_object(cdata)
                     if vo is not None:
                         scan.virtual_objects.append(vo)
+                elif cid == Chunk.AVPGENEX:
+                    gname, settings = parse_avpgenex(cdata)
+                    if gname and settings is not None \
+                            and gname not in scan.generator_extras:
+                        scan.generator_extras[gname] = settings
 
         log.info(f"AVPGENER: {len(scan.avpgener_list)}, "
                  f"SOUNDOB2: {len(scan.sound_list)}")

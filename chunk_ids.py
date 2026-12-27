@@ -64,6 +64,9 @@ class Chunk:
     MODFLAGS = "MODFLAGS"
     VIOBJECT = "VIOBJECT"
     VOBJPROP = "VOBJPROP"
+    AVPGENEX = "AVPGENEX"
+    AVPGENNM = "AVPGENNM"
+    GENEXSET = "GENEXSET"
 
     # --- markers ------------------------------------------------------
     DUMOBJDT = "DUMOBJDT"

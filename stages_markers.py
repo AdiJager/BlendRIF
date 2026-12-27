@@ -82,7 +82,8 @@ def run_stage_markers(cfg: StageMarkersConfig, scan, counters, base, cols):
         log.info(f"  PLACHIER: {counters.ph}")
     if cfg.import_avpgener and scan.avpgener_list:
         counters.gen = create_avpgener_empties(
-            scan.avpgener_list, base, cfg.scale, cols["generators"])
+            scan.avpgener_list, base, cfg.scale, cols["generators"],
+            extras=scan.generator_extras)
         log.info(f"  AVPGENER: {counters.gen}")
     if cfg.import_soundob2 and scan.sound_list:
         counters.snd = create_sound_empties(
