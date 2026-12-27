@@ -35,7 +35,8 @@ Blender scene. Materials are set up for Eevee by default.
   switch objects (placed meshes routed to a `Switches` subcollection
   with their strategy properties, virtual switches as empties, area
   switches as trigger-volume boxes) and death volumes as boxes in a
-  dedicated `KillZones` collection.
+  dedicated `KillZones` collection. Virtual message, mission-objective
+  and self-destruct objects land in `Objectives` (also off by default).
 
 ---
 
@@ -91,7 +92,8 @@ because Blender keeps the previous module in memory until restart.
 
 Imported objects land in a `<filename>_<tag>` collection tree
 (`geometry`, `empties`, `lights`, `animations`, optionally
-`Fragments` and `OrphanResources`), so different imports stay separated.
+`Fragments`, `OrphanResources` and `Objectives`), so different imports
+stay separated.
 For level imports the `Geometry` collection is split into nested
 `Modules` (level architecture), `Doors` (morphing door/hatch shapes),
 `Pickups` (weapons, ammo and items), `Switches` (switch objects, when
@@ -180,6 +182,9 @@ switch objects and death volumes: placed switch meshes are routed to
 virtual switches become empties (area switches as trigger-volume boxes),
 and death volumes become boxes in `<level>_KillZones`. With either
 option off, its objects and properties are skipped entirely.
+**Import Objectives** (off by default) adds the remaining virtual
+objects — text messages, mission objectives and self-destruct timers —
+as empties in `<level>_Objectives` with their strategy properties.
 Imported objects carry their source data as `avp_*` custom properties
 (tags, ids, flags, ranges, link lists, volumes and similar). Vector-like
 values (bounding boxes, extents, ids) are stored as numeric arrays.

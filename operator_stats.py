@@ -51,6 +51,8 @@ class ImportCounters:
     kill_virtual: int = 0       # virtual death-volume boxes (Stage 3b)
     sw_skipped: int = 0         # virtual switches skipped (option off)
     kill_skipped: int = 0       # virtual death volumes skipped (option off)
+    obj_virtual: int = 0        # virtual message/mission/self-destruct (3b)
+    obj_skipped: int = 0        # objectives skipped (option off)
     lights: int = 0             # LIGHTSET lights
     anims: int = 0              # OBJTRAK2 level-track animations
     smooth: int = 0             # meshes smoothed by Auto Smooth

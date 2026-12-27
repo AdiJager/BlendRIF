@@ -44,13 +44,19 @@ from .props import (
     AVP_PROP_SWITCH_TARGETS, AVP_PROP_SWITCH_LINKS, AVP_PROP_SWITCH_TARGET,
     AVP_PROP_SWITCH_ASSOC_DOOR, AVP_PROP_TRIGGER_MIN, AVP_PROP_TRIGGER_MAX,
     AVP_PROP_VOLUME_MIN, AVP_PROP_VOLUME_MAX, AVP_PROP_DAMAGE,
+    AVP_PROP_MESSAGE_STRING, AVP_PROP_MISSION_DESC, AVP_PROP_MISSION_COMPLETE,
+    AVP_PROP_MISSION_NUMBER, AVP_PROP_MISSION_EFFECT,
+    AVP_PROP_MISSION_TARGETS, AVP_PROP_MISSION_REQUESTS,
+    AVP_PROP_SELFDESTRUCT_TIMER,
     AVP_TYPE_DUMMY, AVP_TYPE_HIERARCHY, AVP_TYPE_GENERATOR,
     AVP_TYPE_SOUND, AVP_TYPE_PLAYER_START, AVP_TYPE_CAMERA_ORIGIN,
     AVP_TYPE_PATH, AVP_TYPE_LIGHT, AVP_TYPE_WAYPOINT,
     AVP_TYPE_SWITCH, AVP_TYPE_KILL_ZONE,
+    AVP_TYPE_MESSAGE, AVP_TYPE_MISSION, AVP_TYPE_SELFDESTRUCT,
 )
 from .parsers.strategies import (
-    AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MultiSwitch, SwitchDoor,
+    AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MissionObjective,
+    MultiSwitch, SelfDestruct, SwitchDoor, TextMessage,
 )
 from .parsers.markers import (
     parse_dumobjdt, parse_dumobjtx, parse_plachidt,
@@ -551,3 +557,58 @@ def create_virtual_switch_objects(virtual_objects, base, scale,
                          collection=switches_collection, props=props)
             n_sw += 1
     return n_sw, n_kill
+
+
+def objective_props(parsed) -> dict:
+    """Custom-property dict for one parsed objective strategy."""
+    if isinstance(parsed, TextMessage):
+        return {
+            AVP_PROP_TYPE: AVP_TYPE_MESSAGE,
+            AVP_PROP_MESSAGE_STRING: parsed.message_string,
+            AVP_PROP_FLAGS: parsed.flags,
+        }
+    if isinstance(parsed, MissionObjective):
+        tflat = []
+        for t in parsed.mission_targets:
+            tflat.extend((t.target_mission[0], t.target_mission[1],
+                          t.effect_on_target))
+        rflat = []
+        for r in parsed.request_targets:
+            rflat.extend((r.target[0], r.target[1], r.request))
+        return {
+            AVP_PROP_TYPE: AVP_TYPE_MISSION,
+            AVP_PROP_MISSION_DESC: parsed.description_string,
+            AVP_PROP_MISSION_COMPLETE: parsed.complete_string,
+            AVP_PROP_MISSION_NUMBER: parsed.mission_number,
+            AVP_PROP_FLAGS: parsed.flags,
+            AVP_PROP_MISSION_EFFECT: parsed.completion_effect,
+            AVP_PROP_MISSION_TARGETS: tuple(tflat),
+            AVP_PROP_MISSION_REQUESTS: tuple(rflat),
+        }
+    if isinstance(parsed, SelfDestruct):
+        return {
+            AVP_PROP_TYPE: AVP_TYPE_SELFDESTRUCT,
+            AVP_PROP_SELFDESTRUCT_TIMER: parsed.timer,
+        }
+    return {}
+
+
+OBJECTIVE_TYPES = (TextMessage, MissionObjective, SelfDestruct)
+
+
+def create_objective_objects(virtual_objects, base, scale, collection) -> int:
+    """One sphere empty per virtual Message/Mission/SelfDestruct object."""
+    n = 0
+    for vo in virtual_objects:
+        if not isinstance(vo.strategy, OBJECTIVE_TYPES):
+            continue
+        props = objective_props(vo.strategy)
+        props[AVP_PROP_NAME] = vo.props.name
+        props[AVP_PROP_ID] = vo.props.id
+        obj_name = _safe_name(base, "objective", vo.props.name, n)
+        loc = world_pos(vo.props.location, scale)
+        create_empty(obj_name, loc, None, display='SPHERE',
+                     size=0.5 * max(scale, 0.1),
+                     collection=collection, props=props)
+        n += 1
+    return n

@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-27
+
+### Added
+
+- **Virtual objectives.** Message, mission-objective and
+  self-destruct strategies of `SPECLOBJ` virtual objects are parsed
+  and imported as empties in an `Objectives` collection behind the
+  new **Import Objectives** option (off by default), with their
+  strategy fields as `avp_*` properties.
+
 ## [1.5.0] - 2026-12-26
 
 ### Added

@@ -46,8 +46,11 @@ from .fragments import (
 from .strategies import (
     BinSwitch, LinkSwitch, MultiSwitch, AreaSwitch, SwitchDoor,
     DeathVolume, SwitchTarget, VirtualObjectProps,
+    TextMessage, MissionObjective, MissionMessageTarget, RequestTarget,
+    SelfDestruct,
     parse_binswitch, parse_linkswitch, parse_multiswitch,
     parse_areaswitch, parse_switchdoor, parse_deathvolume,
+    parse_textmessage, parse_missionobjective, parse_selfdestruct,
     parse_strategy_switch, parse_vobjprop,
 )
 
@@ -82,7 +85,10 @@ __all__ = [
     # strategies (switches / death volumes)
     "BinSwitch", "LinkSwitch", "MultiSwitch", "AreaSwitch", "SwitchDoor",
     "DeathVolume", "SwitchTarget", "VirtualObjectProps",
+    "TextMessage", "MissionObjective", "MissionMessageTarget",
+    "RequestTarget", "SelfDestruct",
     "parse_binswitch", "parse_linkswitch", "parse_multiswitch",
     "parse_areaswitch", "parse_switchdoor", "parse_deathvolume",
+    "parse_textmessage", "parse_missionobjective", "parse_selfdestruct",
     "parse_strategy_switch", "parse_vobjprop",
 ]

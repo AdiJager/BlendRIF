@@ -84,6 +84,16 @@ AVP_PROP_VOLUME_MIN      = "avp_volume_min"
 AVP_PROP_VOLUME_MAX      = "avp_volume_max"
 AVP_PROP_DAMAGE          = "avp_damage"
 
+# --- Virtual objective props (Message / MissionObjective / SelfDestruct) --
+AVP_PROP_MESSAGE_STRING  = "avp_message_string"
+AVP_PROP_MISSION_DESC    = "avp_mission_description"
+AVP_PROP_MISSION_COMPLETE = "avp_mission_complete"
+AVP_PROP_MISSION_NUMBER  = "avp_mission_number"
+AVP_PROP_MISSION_EFFECT  = "avp_mission_effect"
+AVP_PROP_MISSION_TARGETS = "avp_mission_targets"
+AVP_PROP_MISSION_REQUESTS = "avp_mission_requests"
+AVP_PROP_SELFDESTRUCT_TIMER = "avp_selfdestruct_timer"
+
 # --- Morph target props (SHPMORPH > SUBSHAPE geometry) -----------------
 AVP_PROP_MORPH_PARENT      = "avp_morph_parent"
 AVP_PROP_MORPH_INDEX       = "avp_morph_index"
@@ -103,3 +113,6 @@ AVP_TYPE_FRAGMENT      = "fragment"
 AVP_TYPE_NAMED_RESOURCE = "named_resource"
 AVP_TYPE_SWITCH         = "switch"
 AVP_TYPE_KILL_ZONE      = "kill_zone"
+AVP_TYPE_MESSAGE        = "message"
+AVP_TYPE_MISSION        = "mission_objective"
+AVP_TYPE_SELFDESTRUCT   = "self_destruct"

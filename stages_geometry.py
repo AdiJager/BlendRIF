@@ -53,7 +53,11 @@ from dataclasses import dataclass
 from .config import OBJECT_FLAG_MODULE_OBJECT, PICKUP_IOT_TYPES
 from .empties import switch_props
 from .parsers.fragments import registered_shape_name
-from .parsers.strategies import DeathVolume
+from .parsers.strategies import (
+    AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MultiSwitch, SwitchDoor,
+)
+
+_SWITCH_TYPES = (BinSwitch, LinkSwitch, MultiSwitch, AreaSwitch, SwitchDoor)
 from .props import AVP_PROP_MORPH_INDEX, AVP_PROP_MORPH_PARENT, AVP_PROP_TYPE
 from .props import (
     AVP_PROP_FRAG_COUNT, AVP_PROP_FRAG_INDEX, AVP_PROP_FRAG_LOC,
@@ -248,7 +252,7 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                 cat_key = classify_placement(
                     oh.flags, shp_idx in morph_parent_idx,
                     i in scan.pickup_types,
-                    is_switch=(parsed_strat is not None and not is_death
+                    is_switch=(isinstance(parsed_strat, _SWITCH_TYPES)
                                and ctx.import_switches),
                     is_deathvolume=is_death and ctx.import_kill_zones)
                 target = cat_collections[cat_key]

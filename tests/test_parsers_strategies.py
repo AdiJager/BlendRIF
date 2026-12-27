@@ -11,9 +11,11 @@ import unittest
 
 from avp_rif_importer.chunk_ids import Chunk
 from avp_rif_importer.parsers.strategies import (
-    AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MultiSwitch, SwitchDoor,
+    AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MissionObjective,
+    MultiSwitch, SelfDestruct, SwitchDoor, TextMessage,
     parse_areaswitch, parse_binswitch, parse_deathvolume, parse_linkswitch,
-    parse_multiswitch, parse_strategy_switch, parse_switchdoor,
+    parse_missionobjective, parse_multiswitch, parse_selfdestruct,
+    parse_strategy_switch, parse_switchdoor, parse_textmessage,
     parse_vobjprop,
 )
 
@@ -131,6 +133,45 @@ class TestDeathVolume(unittest.TestCase):
 
     def test_short_returns_none(self):
         self.assertIsNone(parse_deathvolume(b"\x00" * 30))
+
+
+class TestObjectives(unittest.TestCase):
+    def test_textmessage(self):
+        payload = _payload(73, [1234, 5, 0])
+        msg = parse_textmessage(payload)
+        self.assertIsInstance(msg, TextMessage)
+        self.assertEqual((msg.message_string, msg.flags), (1234, 5))
+        self.assertIsInstance(parse_strategy_switch(payload), TextMessage)
+
+    def test_missionobjective(self):
+        ints = [10, 20, 3, 1, 2, 1, 100, 200, 1, 2, 300, 400, 1, 7, 8]
+        # desc, complete, number, flags, effect, n_mission=1,
+        # target(100,200,1), n_request=2, req(300,400,1), req(7,8,0) -- wait
+        ints = [10, 20, 3, 1, 2, 1, 100, 200, 1, 2, 300, 400, 1, 7, 8, 0]
+        mo = parse_missionobjective(_payload(70, ints))
+        self.assertIsInstance(mo, MissionObjective)
+        self.assertEqual((mo.description_string, mo.complete_string,
+                          mo.mission_number, mo.flags, mo.completion_effect),
+                         (10, 20, 3, 1, 2))
+        self.assertEqual(len(mo.mission_targets), 1)
+        self.assertEqual(mo.mission_targets[0].target_mission, (100, 200))
+        self.assertEqual(mo.mission_targets[0].effect_on_target, 1)
+        self.assertEqual(len(mo.request_targets), 2)
+        self.assertEqual(mo.request_targets[1].target, (7, 8))
+        self.assertIsInstance(parse_strategy_switch(_payload(70, ints)),
+                              MissionObjective)
+
+    def test_selfdestruct(self):
+        payload = _payload(78, [45, 0, 0, 0, 0])
+        sd = parse_selfdestruct(payload)
+        self.assertIsInstance(sd, SelfDestruct)
+        self.assertEqual(sd.timer, 45)
+        self.assertIsInstance(parse_strategy_switch(payload), SelfDestruct)
+
+    def test_short_objective_payloads_none(self):
+        self.assertIsNone(parse_textmessage(b"\x00" * 12))
+        self.assertIsNone(parse_missionobjective(b"\x00" * 20))
+        self.assertIsNone(parse_selfdestruct(b"\x00" * 12))
 
 
 class TestDispatch(unittest.TestCase):

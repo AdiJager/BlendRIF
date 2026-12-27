@@ -74,6 +74,7 @@ from .stages_geometry import (
     run_stage_geometry, run_stage_char_hierarchy, run_stage_morph,
     run_stage_fragments, classify_unplaced_shapes,
 )
+from .empties import OBJECTIVE_TYPES
 from .parsers.strategies import DeathVolume
 from .stages_markers import (
     run_stage_lights, run_stage_markers, run_stage_virtual,
@@ -157,6 +158,11 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                     "to the Switches collection with their strategy properties, "
                     "and virtual switches (SPECLOBJ) become empties - area "
                     "switches as trigger-volume boxes. Off by default")
+    import_objectives: bpy.props.BoolProperty(
+        name="Import Objectives", default=False,
+        description="Import virtual message, mission-objective and "
+                    "self-destruct objects (SPECLOBJ) as empties in a "
+                    "dedicated Objectives collection. Off by default")
     import_kill_zones: bpy.props.BoolProperty(
         name="Import Kill Zones", default=False,
         description="Import death volumes as box empties in a dedicated "
@@ -322,7 +328,8 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         log.info(f"FILE: {os.path.basename(self.filepath)}")
         log.info(f"Preset={self.preset}")
         log.info(f"Scale={self.scale}, Pivot={self.pivot_mode}, "
-                 f"Fragments={'ON' if self.import_fragments else 'OFF'}")
+                 f"Fragments={'ON' if self.import_fragments else 'OFF'}, "
+                 f"Objectives={'ON' if self.import_objectives else 'OFF'}")
         log.info(f"Import Materials={'ON' if self.import_materials else 'OFF'}")
         log.info(f"Auto Smooth={'ON' if self.auto_smooth else 'OFF'}"
                  + (f" ({smooth_deg:.1f} deg)" if self.auto_smooth else ""))
@@ -410,6 +417,11 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                    for v in scan.virtual_objects))
         if self.import_kill_zones and has_killzones:
             optional.add("kill_zones")
+        has_objectives = any(
+            isinstance(v.strategy, OBJECTIVE_TYPES)
+            for v in scan.virtual_objects)
+        if self.import_objectives and has_objectives:
+            optional.add("objectives")
         cols = create_import_collections(base, enable_optional=optional)
         log.info(f"Created collection: {cols['__main__'].name}")
 
@@ -441,6 +453,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             import_fragments=self.import_fragments,
             import_switches=self.import_switches,
             import_kill_zones=self.import_kill_zones,
+            import_objectives=self.import_objectives,
             placed_positions=scan.placed_positions,
             all_objects=scan.all_obj_headers,
             level_hint=scan.level_name,
@@ -541,6 +554,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         run_stage_virtual(
             StageVirtualConfig(import_switches=self.import_switches,
                                import_kill_zones=self.import_kill_zones,
+                               import_objectives=self.import_objectives,
                                scale=scale),
             scan, counters, base, cols,
         )

@@ -54,6 +54,7 @@ def draw_operator_panels(op, layout):
     box.prop(op, "import_fragments")
     box.prop(op, "import_switches")
     box.prop(op, "import_kill_zones")
+    box.prop(op, "import_objectives")
     box.prop(op, "import_lights")
 
     box = layout.box()

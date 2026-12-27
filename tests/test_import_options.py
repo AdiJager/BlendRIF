@@ -87,6 +87,7 @@ class TestExternalRifRemoved(unittest.TestCase):
         self.assertIn("import_fragments", annotations)
         self.assertIn("import_switches", annotations)
         self.assertIn("import_kill_zones", annotations)
+        self.assertIn("import_objectives", annotations)
 
     def test_config_has_no_ext_strategy(self):
         self.assertFalse(hasattr(config, "ExtRifStrategy"))
@@ -120,6 +121,7 @@ class TestExternalRifRemoved(unittest.TestCase):
         self.assertIn("import_fragments", names)
         self.assertIn("import_switches", names)
         self.assertIn("import_kill_zones", names)
+        self.assertIn("import_objectives", names)
 
     def test_operator_panel_does_not_mention_removed_options(self):
         self.assertNotIn("ext_rif_strategy",

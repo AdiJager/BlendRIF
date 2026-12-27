@@ -53,6 +53,7 @@ def apply_preset(self, context):
         self.import_fragments = False
         self.import_switches = False
         self.import_kill_zones = False
+        self.import_objectives = False
     elif p == "FAST":
         self.auto_smooth = False
         self.animate_objects = False
@@ -77,6 +78,7 @@ def apply_preset(self, context):
         self.import_fragments = False
         self.import_switches = False
         self.import_kill_zones = False
+        self.import_objectives = False
     elif p == "DEBUG":
         self.auto_smooth = False
         self.animate_objects = False
@@ -101,3 +103,4 @@ def apply_preset(self, context):
         self.import_fragments = True
         self.import_switches = True
         self.import_kill_zones = True
+        self.import_objectives = True

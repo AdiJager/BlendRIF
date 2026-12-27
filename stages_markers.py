@@ -18,7 +18,8 @@ from .empties import (
     create_placed_hierarchy_empties, create_avpgener_empties,
     create_sound_empties, create_avpstart_empties,
     create_camorign_empties, create_path_curves, create_waypoint_objects,
-    create_virtual_switch_objects,
+    create_virtual_switch_objects, create_objective_objects,
+    OBJECTIVE_TYPES,
 )
 from .parsers.strategies import DeathVolume
 
@@ -35,6 +36,7 @@ class StageVirtualConfig:
     """Operator-derived toggles consumed by Stage 3b (virtual objects)."""
     import_switches: bool
     import_kill_zones: bool
+    import_objectives: bool
     scale: float
 
 
@@ -118,17 +120,22 @@ def run_stage_virtual(cfg: StageVirtualConfig, scan, counters, base, cols):
     """
     switches = [v for v in scan.virtual_objects
                 if v.strategy is not None
-                and not isinstance(v.strategy, DeathVolume)]
+                and not isinstance(v.strategy, DeathVolume)
+                and not isinstance(v.strategy, OBJECTIVE_TYPES)]
     killzones = [v for v in scan.virtual_objects
                  if isinstance(v.strategy, DeathVolume)]
-    if not switches and not killzones:
+    objectives = [v for v in scan.virtual_objects
+                  if isinstance(v.strategy, OBJECTIVE_TYPES)]
+    if not switches and not killzones and not objectives:
         return
     log.info("")
-    log.info("--- Stage 3b: Virtual Switches / Kill Zones ---")
+    log.info("--- Stage 3b: Virtual Switches / Kill Zones / Objectives ---")
     if not cfg.import_switches:
         counters.sw_skipped += len(switches)
     if not cfg.import_kill_zones:
         counters.kill_skipped += len(killzones)
+    if not cfg.import_objectives:
+        counters.obj_skipped += len(objectives)
     if (cfg.import_switches and switches) or (cfg.import_kill_zones and killzones):
         n_sw, n_kill = create_virtual_switch_objects(
             scan.virtual_objects, base, cfg.scale,
@@ -137,7 +144,13 @@ def run_stage_virtual(cfg: StageVirtualConfig, scan, counters, base, cols):
         counters.sw_virtual += n_sw
         counters.kill_virtual += n_kill
         log.info(f"  Virtual switches: {n_sw}, kill zones: {n_kill}")
+    if cfg.import_objectives and objectives and cols.get("objectives") is not None:
+        counters.obj_virtual += create_objective_objects(
+            scan.virtual_objects, base, cfg.scale, cols["objectives"])
+        log.info(f"  Virtual objectives: {counters.obj_virtual}")
     if counters.sw_skipped:
         log.info(f"  Switches skipped (option off): {counters.sw_skipped}")
     if counters.kill_skipped:
         log.info(f"  Kill zones skipped (option off): {counters.kill_skipped}")
+    if counters.obj_skipped:
+        log.info(f"  Objectives skipped (option off): {counters.obj_skipped}")

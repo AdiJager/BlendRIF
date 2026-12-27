@@ -35,7 +35,10 @@ STRAT_SWITCH_DOOR = 59
 STRAT_LINK_SWITCH = 61
 STRAT_MULTI_SWITCH = 66
 STRAT_AREA_SWITCH = 68
+STRAT_MISSION_OBJECTIVE = 70
+STRAT_MESSAGE = 73
 STRAT_DEATH_VOLUME = 77
+STRAT_SELF_DESTRUCT = 78
 
 MULTI_SWITCH_UPDATED_FLAG = 0x80000000
 
@@ -272,14 +275,121 @@ def parse_deathvolume(data: bytes) -> DeathVolume | None:
                        flags=tail[0], damage=tail[1])
 
 
+def parse_textmessage(data: bytes) -> TextMessage | None:
+    """Parse a StratMessage (73) payload: message_string@20, flags@24."""
+    vals = _ints(data, 20, 2)
+    if vals is None:
+        return None
+    return TextMessage(message_string=vals[0], flags=vals[1])
+
+
+def parse_missionobjective(data: bytes) -> MissionObjective | None:
+    """Parse a StratMissionObjective (70) payload."""
+    head = _ints(data, 20, 6)
+    if head is None:
+        return None
+    desc_s, complete_s, mission_no, flags, effect, n_mission = head
+    if n_mission < 0 or n_mission > MAX_TARGETS:
+        log.warning(f"parse_missionobjective: implausible mission targets {n_mission}")
+        return None
+    off = 44
+    mission_targets: list[MissionMessageTarget] = []
+    for _ in range(n_mission):
+        vals = _ints(data, off, 3)
+        if vals is None:
+            return None
+        mission_targets.append(MissionMessageTarget(
+            target_mission=(vals[0], vals[1]), effect_on_target=vals[2]))
+        off += 12
+    vals = _ints(data, off, 1)
+    if vals is None:
+        return None
+    (n_request,) = vals
+    if n_request < 0 or n_request > MAX_TARGETS:
+        log.warning(f"parse_missionobjective: implausible request targets {n_request}")
+        return None
+    off += 4
+    request_targets: list[RequestTarget] = []
+    for _ in range(n_request):
+        vals = _ints(data, off, 3)
+        if vals is None:
+            return None
+        request_targets.append(RequestTarget(target=(vals[0], vals[1]),
+                                             request=vals[2]))
+        off += 12
+    return MissionObjective(
+        description_string=desc_s, complete_string=complete_s,
+        mission_number=mission_no, flags=flags, completion_effect=effect,
+        mission_targets=mission_targets, request_targets=request_targets)
+
+
+def parse_selfdestruct(data: bytes) -> SelfDestruct | None:
+    """Parse a StratSelfDestruct (78) payload: timer@20 (40 B total)."""
+    vals = _ints(data, 20, 1)
+    if vals is None:
+        return None
+    return SelfDestruct(timer=vals[0])
+
+
 _SWITCH_PARSERS = {
     STRAT_BIN_SWITCH: parse_binswitch,
     STRAT_LINK_SWITCH: parse_linkswitch,
     STRAT_SWITCH_DOOR: parse_switchdoor,
     STRAT_MULTI_SWITCH: parse_multiswitch,
     STRAT_AREA_SWITCH: parse_areaswitch,
+    STRAT_MISSION_OBJECTIVE: parse_missionobjective,
+    STRAT_MESSAGE: parse_textmessage,
     STRAT_DEATH_VOLUME: parse_deathvolume,
+    STRAT_SELF_DESTRUCT: parse_selfdestruct,
 }
+
+
+@dataclass
+class TextMessage:
+    """StratMessage (73): message_string index + flags (32 B payload).
+
+    Layout (STRACHNK.CPP:1520-1534), payload offsets: message_string
+    at 20, flags at 24, pad at 28.
+    """
+    message_string: int
+    flags: int
+
+
+@dataclass
+class MissionMessageTarget:
+    """MissionMessage entry: target_mission ObjectID + effect int (12 B)."""
+    target_mission: tuple[int, int]
+    effect_on_target: int
+
+
+@dataclass
+class RequestTarget:
+    """RequestTarget entry: target ObjectID + request int (12 B)."""
+    target: tuple[int, int]
+    request: int
+
+
+@dataclass
+class MissionObjective:
+    """StratMissionObjective (70) payload.
+
+    Layout (STRACHNK.CPP:1358-1416): description/complete string
+    indices, mission_number, flags, completion_effect, then
+    MissionMessage[] and RequestTarget[] lists.
+    """
+    description_string: int
+    complete_string: int
+    mission_number: int
+    flags: int
+    completion_effect: int
+    mission_targets: list[MissionMessageTarget] = field(default_factory=list)
+    request_targets: list[RequestTarget] = field(default_factory=list)
+
+
+@dataclass
+class SelfDestruct:
+    """StratSelfDestruct (78): timer seconds (40 B payload)."""
+    timer: int
 
 
 @dataclass

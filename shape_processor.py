@@ -81,6 +81,7 @@ class ImportContext:
     # routing/props. Default off (cosmetic default), DEBUG preset on.
     import_switches: bool = False
     import_kill_zones: bool = False
+    import_objectives: bool = False
     placed_positions: dict = field(default_factory=dict)
     all_objects: list = field(default_factory=list)   # list[ObjHead]
     warnings: list = field(default_factory=list)

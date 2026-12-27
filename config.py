@@ -126,6 +126,8 @@ COLLECTION_GROUPS = {
     # Death-volume boxes (virtual objects), like waypoints a
     # top-level group rather than part of Geometry.
     "kill_zones":     "KillZones",
+    # Virtual message/mission/self-destruct objects (SPECLOBJ).
+    "objectives":     "Objectives",
     # Morph-target geometry (SHPMORPH > SUBSHAPE), opt-in.
     "morphs":         "Morphs",
     # Fragment resources: shapes without a placed object that a
@@ -142,7 +144,7 @@ COLLECTION_GROUPS = {
 # the caller passes them in enable_optional.
 OPTIONAL_COLLECTION_GROUPS = {"waypoints", "morphs", "fragments", "orphans",
                               "modules", "doors", "pickups", "shapes",
-                              "switches", "kill_zones"}
+                              "switches", "kill_zones", "objectives"}
 
 # Geometry subcollections nested under the Geometry collection.
 GEOMETRY_SUBCOLLECTIONS = {"modules", "doors", "pickups", "shapes", "switches"}
