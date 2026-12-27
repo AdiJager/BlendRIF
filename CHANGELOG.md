@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-27
+
+### Added
+
+- **Placed-light properties.** `PLOBJLIT` data (brightness, spread,
+  range, up/down colours, fade/up/down/start times, light and
+  on/off types, flags) is imported as `avp_*` properties on the
+  placed light objects' meshes.
+
 ## [1.6.2] - 2026-12-27
 
 ### Added

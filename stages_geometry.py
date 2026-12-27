@@ -51,7 +51,7 @@ from mathutils import Matrix, Quaternion, Vector
 from dataclasses import dataclass
 
 from .config import OBJECT_FLAG_MODULE_OBJECT, PICKUP_IOT_TYPES
-from .empties import switch_props
+from .empties import plobjlit_props, switch_props
 from .parsers.fragments import registered_shape_name
 from .parsers.strategies import (
     AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MultiSwitch, SwitchDoor,
@@ -297,6 +297,10 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                                 or (not is_death and ctx.import_switches)):
                             for k, v in switch_props(parsed_strat,
                                                      ctx.scale).items():
+                                _set_prop(obj, k, v)
+                        if i in scan.plobjlit_info:
+                            for k, v in plobjlit_props(
+                                    scan.plobjlit_info[i]).items():
                                 _set_prop(obj, k, v)
                 else:
                     stats.skipped_nogeom += 1

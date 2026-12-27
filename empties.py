@@ -38,6 +38,10 @@ from .props import (
     AVP_PROP_PATH_ALL_MODULES, AVP_PROP_LIGHT_NUMBER,
     AVP_PROP_ENGINE_FLAGS, AVP_PROP_LOCAL_FLAGS,
     AVP_PROP_BRIGHTNESS, AVP_PROP_SPREAD, AVP_PROP_RANGE,
+    AVP_PROP_UP_COLOUR, AVP_PROP_DOWN_COLOUR, AVP_PROP_FADE_UP_TIME,
+    AVP_PROP_FADE_DOWN_TIME, AVP_PROP_UP_TIME, AVP_PROP_DOWN_TIME,
+    AVP_PROP_START_TIME, AVP_PROP_LIGHT_TYPE, AVP_PROP_ON_OFF_TYPE,
+    AVP_PROP_PLOBJLIT_EXTRA,
     AVP_PROP_WP_MODULE_INDEX, AVP_PROP_WP_INDEX, AVP_PROP_WP_CENTRE,
     AVP_PROP_WP_MIN_EXTENTS, AVP_PROP_WP_MAX_EXTENTS,
     AVP_PROP_WP_LINK_INDICES, AVP_PROP_WP_LINK_FLAGS,
@@ -506,6 +510,28 @@ def switch_props(parsed, scale) -> dict:
             props[AVP_PROP_TRIGGER_MAX] = hi
         return props
     return {}
+
+
+def plobjlit_props(parsed) -> dict:
+    """Custom-property dict for one parsed PLOBJLIT light (placed mesh)."""
+    return {
+        AVP_PROP_BRIGHTNESS: parsed.brightness,
+        AVP_PROP_SPREAD: parsed.spread,
+        AVP_PROP_RANGE: parsed.range,
+        AVP_PROP_UP_COLOUR: parsed.up_colour,
+        AVP_PROP_DOWN_COLOUR: parsed.down_colour,
+        AVP_PROP_ENGINE_FLAGS: parsed.engine_light_flags,
+        AVP_PROP_LOCAL_FLAGS: parsed.local_light_flags,
+        AVP_PROP_FADE_UP_TIME: parsed.fade_up_time,
+        AVP_PROP_FADE_DOWN_TIME: parsed.fade_down_time,
+        AVP_PROP_UP_TIME: parsed.up_time,
+        AVP_PROP_DOWN_TIME: parsed.down_time,
+        AVP_PROP_START_TIME: parsed.start_time,
+        AVP_PROP_LIGHT_TYPE: parsed.light_type,
+        AVP_PROP_ON_OFF_TYPE: parsed.on_off_type,
+        AVP_PROP_FLAGS: parsed.flags,
+        AVP_PROP_PLOBJLIT_EXTRA: tuple(parsed.extra_data),
+    }
 
 
 def create_volume_box(name, vmin, vmax, scale, collection, props) -> object:

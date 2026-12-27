@@ -52,6 +52,7 @@ from .utils import log
 from .materials import build_matchimg_index
 from .parsers.bitmaps import parse_bitmap_list, parse_matchimg, parse_clrlookp
 from .parsers.shapes import parse_shphead1, parse_objhead1, parse_shpmorph
+from .parsers.lights import parse_plobjlit
 from .parsers.markers import parse_avpgenex, parse_plachidt
 from .parsers.waypoints import parse_waypoint, split_alien_waypoints
 from .parsers.fragments import (
@@ -164,6 +165,7 @@ class ScanResult:
     # Placement index -> designer note text (OBJNOTES) / module flags.
     notes: dict = field(default_factory=dict)           # int -> str
     modflags: dict = field(default_factory=dict)        # int -> int
+    plobjlit_info: dict = field(default_factory=dict)   # int -> PlacedObjectLight
     # Virtual objects (SPECLOBJ > VIOBJECT) with their strategies.
     virtual_objects: list = field(default_factory=list)  # list[VirtualObject]
     # Multi-map, one entry per unique shape_id, each holding every
@@ -355,6 +357,10 @@ class RifScanner:
                 scan.notes[len(scan.all_obj_headers) - 1] = og.notes
             if og.modflags is not None:
                 scan.modflags[len(scan.all_obj_headers) - 1] = og.modflags
+            if og.plobjlit is not None:
+                parsed_lit = parse_plobjlit(og.plobjlit)
+                if parsed_lit is not None:
+                    scan.plobjlit_info[len(scan.all_obj_headers) - 1] = parsed_lit
             if oh.shape_id >= 0:
                 scan.id_to_objs.setdefault(oh.shape_id, []).append(oh)
             if oh.tag:

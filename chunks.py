@@ -59,6 +59,7 @@ class ObjectGroup:
     avpstrat: bytes | None = None       # raw AVPSTRAT payload
     notes: str | None = None            # OBJNOTES designer note text
     modflags: int | None = None         # MODFLAGS flags (MODULEDT child)
+    plobjlit: bytes | None = None       # raw PLOBJLIT payload
 
 
 def parse_avpstrat(payload: bytes) -> tuple[int | None, int | None]:
@@ -293,5 +294,6 @@ def collect_rbobject(decoded: bytes,
                                avpstrat_type=iot_type,
                                avpstrat=payload,
                                notes=_objnotes(g),
-                               modflags=_modflags(g)))
+                               modflags=_modflags(g),
+                               plobjlit=_first(g.get(Chunk.PLOBJLIT))))
     return out

@@ -67,6 +67,7 @@ class Chunk:
     AVPGENEX = "AVPGENEX"
     AVPGENNM = "AVPGENNM"
     GENEXSET = "GENEXSET"
+    PLOBJLIT = "PLOBJLIT"
 
     # --- markers ------------------------------------------------------
     DUMOBJDT = "DUMOBJDT"

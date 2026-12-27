@@ -23,7 +23,7 @@ from .bitmaps import (
     BitmapEntry, ImageDescriptor, MatchImgRule, MatchImg, ClrLookp,
     parse_bitmap_list, parse_image_descriptor, parse_matchimg, parse_clrlookp,
 )
-from .lights import StdLight, parse_stdlight
+from .lights import StdLight, PlacedObjectLight, parse_stdlight, parse_plobjlit
 from .level_track import TrackSection, LevelTrack, parse_objtrak2
 from .markers import (
     DumObj, PlachId, AvpGener, SoundOb2, AvpStart, CamOrign,
@@ -64,7 +64,7 @@ __all__ = [
     "parse_bitmap_list", "parse_image_descriptor", "parse_matchimg",
     "parse_clrlookp",
     # lights
-    "StdLight", "parse_stdlight",
+    "StdLight", "PlacedObjectLight", "parse_stdlight", "parse_plobjlit",
     # level tracks
     "TrackSection", "LevelTrack", "parse_objtrak2",
     # markers

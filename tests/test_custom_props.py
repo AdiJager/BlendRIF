@@ -148,5 +148,27 @@ class TestNumericFormats(_ColCase):
         self.assertEqual(obj["avp_module_index"], "1,2")
 
 
+class TestPlobjlit(unittest.TestCase):
+    def test_parse_and_props(self):
+        from avp_rif_importer.empties import plobjlit_props
+        from avp_rif_importer.parsers.lights import parse_plobjlit
+
+        vals = [30000, 180, 500, 0x00FF8040, 0x00102030, 17, 5,
+                100, 200, 3000, 4000, 50, 2, 1, 3]
+        payload = struct.pack("<15i", *vals) + struct.pack("<i", 2) \
+            + struct.pack("<ii", 111, 222)
+        lit = parse_plobjlit(payload)
+        self.assertIsNotNone(lit)
+        self.assertEqual(lit.brightness, 30000)
+        self.assertEqual(lit.up_colour, 0x00FF8040)
+        self.assertEqual(lit.range, 500)
+        self.assertEqual(lit.extra_data, (111, 222))
+        props = plobjlit_props(lit)
+        self.assertEqual(props["avp_up_colour"], 0x00FF8040)
+        self.assertEqual(props["avp_light_type"], 2)
+        self.assertEqual(props["avp_plobjlit_extra"], (111, 222))
+        self.assertIsNone(parse_plobjlit(b"\x00" * 20))
+
+
 if __name__ == "__main__":
     unittest.main()
