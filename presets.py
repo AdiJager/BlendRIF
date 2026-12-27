@@ -54,6 +54,7 @@ def apply_preset(self, context):
         self.import_switches = False
         self.import_kill_zones = False
         self.import_objectives = False
+        self.import_alt_locations = False
     elif p == "FAST":
         self.auto_smooth = False
         self.animate_objects = False
@@ -79,6 +80,7 @@ def apply_preset(self, context):
         self.import_switches = False
         self.import_kill_zones = False
         self.import_objectives = False
+        self.import_alt_locations = False
     elif p == "DEBUG":
         self.auto_smooth = False
         self.animate_objects = False
@@ -104,3 +106,4 @@ def apply_preset(self, context):
         self.import_switches = True
         self.import_kill_zones = True
         self.import_objectives = True
+        self.import_alt_locations = True

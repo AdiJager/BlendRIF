@@ -170,5 +170,36 @@ class TestPlobjlit(unittest.TestCase):
         self.assertIsNone(parse_plobjlit(b"\x00" * 20))
 
 
+class TestAltlocObjects(_ColCase):
+    def test_create_altloc_objects(self):
+        from types import SimpleNamespace
+
+        from avp_rif_importer.empties import create_altloc_objects
+        from avp_rif_importer.parsers.markers import AltLocat, AltLocation
+
+        alt = AltLocat(group=3, locations=[
+            AltLocation(position=(1000, 2000, 3000),
+                        orientation=(0.0, 0.0, 0.0, 1.0)),
+            AltLocation(position=(0, 0, 0),
+                        orientation=(0.0, 0.0, 0.0, 1.0)),
+        ])
+        scan = SimpleNamespace(
+            altlocat_info={0: alt},
+            generator_altlocs={"gen9": alt},
+            all_obj_headers=[SimpleNamespace(tag="door01", index_num=7)],
+        )
+        n = create_altloc_objects(scan, "t", 0.001, self.col)
+        self.assertEqual(n, 4)
+        objs = sorted(self.col.objects, key=lambda o: o.name)
+        first = objs[0]
+        self.assertEqual(first["avp_type"], "alt_location")
+        self.assertEqual(first["avp_altloc_group"], 3)
+        self.assertIn("avp_altloc_index", first)
+        # world transform: apply_axis (x,z,-y) * scale
+        self.assertAlmostEqual(first.location.x, 1.0)
+        self.assertAlmostEqual(first.location.y, 3.0)
+        self.assertAlmostEqual(first.location.z, -2.0)
+
+
 if __name__ == "__main__":
     unittest.main()

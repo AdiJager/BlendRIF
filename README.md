@@ -185,6 +185,9 @@ option off, its objects and properties are skipped entirely.
 **Import Objectives** (off by default) adds the remaining virtual
 objects — text messages, mission objectives and self-destruct timers —
 as empties in `<level>_Objectives` with their strategy properties.
+**Import Alt. Locations** (off by default) additionally creates empties
+at every alternate-location position (`ALTLOCAT`) of placed objects
+and generators in a `<level>_AltLocations` collection.
 Imported objects carry their source data as `avp_*` custom properties
 (tags, ids, flags, ranges, link lists, volumes and similar). Vector-like
 values (bounding boxes, extents, ids) are stored as numeric arrays.

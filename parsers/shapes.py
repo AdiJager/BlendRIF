@@ -154,6 +154,29 @@ def parse_shpextfl(ext_fl_payload: bytes) -> ShpExtFl:
 # ---------------------------------------------------------------------------
 
 @dataclass
+class ShapeCentre:
+    """SHPCENTR payload: shape centre (3xi32) + radius_about_centre (f32).
+
+    The game stores these in the parent ChunkShape (SHPCHUNK.CPP:982-1006);
+    centre defaults to the bounds midpoint when the chunk is absent.
+    """
+    centre: tuple[int, int, int]
+    radius: float
+
+
+def parse_shpcentr(data: bytes) -> ShapeCentre | None:
+    """Parse a 16-byte SHPCENTR payload."""
+    if len(data) < 16:
+        return None
+    try:
+        x, y, z = struct.unpack_from("<iii", data, 0)
+        (radius,) = struct.unpack_from("<f", data, 12)
+    except struct.error:
+        return None
+    return ShapeCentre(centre=(x, y, z), radius=radius)
+
+
+@dataclass
 class SubShapeHead:
     """Header of one morph-target sub-shape (SUBSHPHD)."""
     flags: int

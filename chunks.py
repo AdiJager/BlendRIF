@@ -46,6 +46,7 @@ class ShapeGroup:
     uvcrds: bytes | None = None     # SHPUVCRD
     ext_fl: bytes | None = None     # SHPEXTFL
     frags: bytes | None = None      # SHPFRAGS
+    centr: bytes | None = None      # SHPCENTR
 
 
 @dataclass
@@ -60,6 +61,10 @@ class ObjectGroup:
     notes: str | None = None            # OBJNOTES designer note text
     modflags: int | None = None         # MODFLAGS flags (MODULEDT child)
     plobjlit: bytes | None = None       # raw PLOBJLIT payload
+    modacous: bytes | None = None       # raw MODACOUS payload (MODULEDT)
+    altlocat: bytes | None = None       # raw ALTLOCAT payload
+    aimod_master: bool = False          # AIMODMAS marker present (MODULEDT)
+    aimod_slave: int | None = None      # AIMODSLA master index (MODULEDT)
 
 
 def parse_avpstrat(payload: bytes) -> tuple[int | None, int | None]:
@@ -234,6 +239,7 @@ def collect_rebshape(decoded: bytes,
             uvcrds=_first(g.get(Chunk.SHPUVCRD)),
             ext_fl=_first(g.get(Chunk.SHPEXTFL)),
             frags=_first(g.get(Chunk.SHPFRAGS)),
+            centr=_first(g.get(Chunk.SHPCENTR)),
         )
         for g in raw_groups
     ]
@@ -270,6 +276,23 @@ def _modflags(group: dict) -> int | None:
     return None
 
 
+def _moduledata_fields(group: dict):
+    """(modacous_payload, aimod_master, aimod_slave_index) from MODULEDT."""
+    modacous = None
+    aimod_master = False
+    aimod_slave = None
+    for md in group.get(Chunk.MODULEDT) or []:
+        for cid, cdata in parse_chunks(md, quiet=True) or []:
+            if cid == Chunk.MODACOUS and modacous is None:
+                modacous = cdata
+            elif cid == Chunk.AIMODMAS:
+                aimod_master = True
+            elif cid == Chunk.AIMODSLA and aimod_slave is None \
+                    and len(cdata) >= 4:
+                aimod_slave = struct.unpack_from("<i", cdata, 0)[0]
+    return modacous, aimod_master, aimod_slave
+
+
 def _avpstrat_fields(group: dict) -> tuple[int | None, int | None, bytes | None]:
     """(strategy, iot_type, payload) from OBJPRJDT > AVPSTRAT."""
     for pd in group.get(Chunk.OBJPRJDT) or []:
@@ -289,11 +312,16 @@ def collect_rbobject(decoded: bytes,
     out: list[ObjectGroup] = []
     for g in raw_groups:
         strategy, iot_type, payload = _avpstrat_fields(g)
+        modacous, aimod_master, aimod_slave = _moduledata_fields(g)
         out.append(ObjectGroup(head=_first(g.get(Chunk.OBJHEAD1)),
                                avpstrat_strategy=strategy,
                                avpstrat_type=iot_type,
                                avpstrat=payload,
                                notes=_objnotes(g),
                                modflags=_modflags(g),
-                               plobjlit=_first(g.get(Chunk.PLOBJLIT))))
+                               plobjlit=_first(g.get(Chunk.PLOBJLIT)),
+                               modacous=modacous,
+                               altlocat=_first(g.get(Chunk.ALTLOCAT)),
+                               aimod_master=aimod_master,
+                               aimod_slave=aimod_slave))
     return out

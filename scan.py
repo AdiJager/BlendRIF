@@ -53,7 +53,11 @@ from .materials import build_matchimg_index
 from .parsers.bitmaps import parse_bitmap_list, parse_matchimg, parse_clrlookp
 from .parsers.shapes import parse_shphead1, parse_objhead1, parse_shpmorph
 from .parsers.lights import parse_plobjlit
-from .parsers.markers import parse_avpgenex, parse_plachidt
+from .parsers.markers import (
+    parse_altlocat, parse_avpgenex, parse_avpgenex_altlocat,
+    parse_modacous, parse_plachidt,
+)
+from .parsers.shapes import parse_shpcentr
 from .parsers.waypoints import parse_waypoint, split_alien_waypoints
 from .parsers.fragments import (
     parse_fragtype, parse_shpfrags,
@@ -166,6 +170,12 @@ class ScanResult:
     notes: dict = field(default_factory=dict)           # int -> str
     modflags: dict = field(default_factory=dict)        # int -> int
     plobjlit_info: dict = field(default_factory=dict)   # int -> PlacedObjectLight
+    shape_centres: list = field(default_factory=list)   # per shape: ShapeCentre|None
+    modacous_info: dict = field(default_factory=dict)   # placement -> ModuleAcoustics
+    aimod_master: set = field(default_factory=set)      # placements with AIMODMAS
+    aimod_slave: dict = field(default_factory=dict)     # placement -> master index
+    altlocat_info: dict = field(default_factory=dict)   # placement -> AltLocat
+    generator_altlocs: dict = field(default_factory=dict)  # gen name -> AltLocat
     # Virtual objects (SPECLOBJ > VIOBJECT) with their strategies.
     virtual_objects: list = field(default_factory=list)  # list[VirtualObject]
     # Multi-map, one entry per unique shape_id, each holding every
@@ -338,6 +348,10 @@ class RifScanner:
             parse_shphead1(g.head) if g.head else None
             for g in scan.shapes
         ]
+        scan.shape_centres = [
+            parse_shpcentr(g.centr) if g.centr else None
+            for g in scan.shapes
+        ]
 
         for og in scan.objects:
             if og.head is None:
@@ -361,6 +375,19 @@ class RifScanner:
                 parsed_lit = parse_plobjlit(og.plobjlit)
                 if parsed_lit is not None:
                     scan.plobjlit_info[len(scan.all_obj_headers) - 1] = parsed_lit
+            _pi = len(scan.all_obj_headers) - 1
+            if og.modacous is not None:
+                _mac = parse_modacous(og.modacous)
+                if _mac is not None:
+                    scan.modacous_info[_pi] = _mac
+            if og.aimod_master:
+                scan.aimod_master.add(_pi)
+            if og.aimod_slave is not None:
+                scan.aimod_slave[_pi] = og.aimod_slave
+            if og.altlocat is not None:
+                _alt = parse_altlocat(og.altlocat)
+                if _alt is not None:
+                    scan.altlocat_info[_pi] = _alt
             if oh.shape_id >= 0:
                 scan.id_to_objs.setdefault(oh.shape_id, []).append(oh)
             if oh.tag:
@@ -420,6 +447,11 @@ class RifScanner:
                     if gname and settings is not None \
                             and gname not in scan.generator_extras:
                         scan.generator_extras[gname] = settings
+                    if gname:
+                        galt = parse_avpgenex_altlocat(cdata)
+                        if galt is not None \
+                                and gname not in scan.generator_altlocs:
+                            scan.generator_altlocs[gname] = galt
 
         log.info(f"AVPGENER: {len(scan.avpgener_list)}, "
                  f"SOUNDOB2: {len(scan.sound_list)}")

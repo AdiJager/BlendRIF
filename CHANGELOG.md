@@ -6,6 +6,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-27
+
+### Added
+
+- **Alternate-location empties.** With the new **Import Alt. Locations**
+  option (off by default), every `ALTLOCAT` position of placed objects
+  and generators becomes an empty in a dedicated `AltLocations`
+  collection, transformed like the rest of the level.
+
+## [1.6.4] - 2026-12-27
+
+### Added
+
+- **Shape/module metadata properties.** Shape centres (`SHPCENTR`),
+  module acoustics (`MODACOUS`), AI master/slave links
+  (`AIMODMAS`/`AIMODSLA`) and alternate locations (`ALTLOCAT`) are
+  now imported as `avp_*` properties on the placed objects.
+
 ## [1.6.3] - 2026-12-27
 
 ### Added

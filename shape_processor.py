@@ -82,6 +82,7 @@ class ImportContext:
     import_switches: bool = False
     import_kill_zones: bool = False
     import_objectives: bool = False
+    import_alt_locations: bool = False
     placed_positions: dict = field(default_factory=dict)
     all_objects: list = field(default_factory=list)   # list[ObjHead]
     warnings: list = field(default_factory=list)

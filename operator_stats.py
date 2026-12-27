@@ -53,6 +53,8 @@ class ImportCounters:
     kill_skipped: int = 0       # virtual death volumes skipped (option off)
     obj_virtual: int = 0        # virtual message/mission/self-destruct (3b)
     obj_skipped: int = 0        # objectives skipped (option off)
+    altloc: int = 0             # ALTLOCAT empties created (Stage 3b)
+    altloc_skipped: int = 0     # ALTLOCAT locations skipped (option off)
     lights: int = 0             # LIGHTSET lights
     anims: int = 0              # OBJTRAK2 level-track animations
     smooth: int = 0             # meshes smoothed by Auto Smooth

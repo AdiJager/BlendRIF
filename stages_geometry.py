@@ -61,6 +61,9 @@ _SWITCH_TYPES = (BinSwitch, LinkSwitch, MultiSwitch, AreaSwitch, SwitchDoor)
 from .props import AVP_PROP_MORPH_INDEX, AVP_PROP_MORPH_PARENT, AVP_PROP_TYPE
 from .props import (
     AVP_PROP_FRAG_COUNT, AVP_PROP_FRAG_INDEX, AVP_PROP_FRAG_LOC,
+    AVP_PROP_ACOUSTIC_ENV, AVP_PROP_ACOUSTIC_REVERB, AVP_PROP_AIMOD_MASTER,
+    AVP_PROP_AIMOD_SLAVE, AVP_PROP_ALTLOCATIONS, AVP_PROP_ALTLOC_GROUP,
+    AVP_PROP_ALTLOC_QUATS, AVP_PROP_CENTRE, AVP_PROP_CENTRE_RADIUS,
     AVP_PROP_FRAG_PARENT, AVP_PROP_FRAG_TYPE, AVP_PROP_INDEX,
     AVP_PROP_MOD_FLAGS, AVP_PROP_NOTES, AVP_PROP_OBJ_FLAGS,
     AVP_PROP_PICKUP_TYPE, AVP_PROP_RESOURCE_NAME,
@@ -68,7 +71,7 @@ from .props import (
     AVP_TYPE_FRAGMENT, AVP_TYPE_MORPH, AVP_TYPE_NAMED_RESOURCE,
 )
 from .shape_processor import process_shape
-from .utils import log, apply_axis
+from .utils import log, apply_axis, world_pos
 
 
 # AvP -> Blender axis conversion as a 3x3 rotation about X by -90 deg.
@@ -302,6 +305,37 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                             for k, v in plobjlit_props(
                                     scan.plobjlit_info[i]).items():
                                 _set_prop(obj, k, v)
+                        if shp_idx < len(scan.shape_centres) \
+                                and scan.shape_centres[shp_idx] is not None:
+                            _sc = scan.shape_centres[shp_idx]
+                            _set_prop(obj, AVP_PROP_CENTRE,
+                                      world_pos(_sc.centre, ctx.scale))
+                            _set_prop(obj, AVP_PROP_CENTRE_RADIUS,
+                                      _sc.radius * ctx.scale)
+                        if i in scan.modacous_info:
+                            _mac = scan.modacous_info[i]
+                            _set_prop(obj, AVP_PROP_ACOUSTIC_ENV,
+                                      _mac.env_index)
+                            _set_prop(obj, AVP_PROP_ACOUSTIC_REVERB,
+                                      _mac.reverb)
+                        if i in scan.aimod_master:
+                            _set_prop(obj, AVP_PROP_AIMOD_MASTER, True)
+                        if i in scan.aimod_slave:
+                            _set_prop(obj, AVP_PROP_AIMOD_SLAVE,
+                                      scan.aimod_slave[i])
+                        if i in scan.altlocat_info:
+                            _alt = scan.altlocat_info[i]
+                            _set_prop(obj, AVP_PROP_ALTLOC_GROUP, _alt.group)
+                            _flat_pos = []
+                            _flat_quat = []
+                            for _loc in _alt.locations:
+                                _flat_pos.extend(
+                                    world_pos(_loc.position, ctx.scale))
+                                _flat_quat.extend(_loc.orientation)
+                            _set_prop(obj, AVP_PROP_ALTLOCATIONS,
+                                      tuple(_flat_pos))
+                            _set_prop(obj, AVP_PROP_ALTLOC_QUATS,
+                                      tuple(_flat_quat))
                 else:
                     stats.skipped_nogeom += 1
                     log.warning(f"  [{i:03d}] no geometry "

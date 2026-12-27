@@ -270,6 +270,85 @@ def parse_avpgenex(data: bytes) -> tuple[str | None, GenExSet | None]:
     return name, settings
 
 
+@dataclass
+class ModuleAcoustics:
+    """MODACOUS payload (OBCHUNK.CPP:1096-1104): env_index i32,
+    reverb f32, spare i32. Negative env_index = default environment."""
+    env_index: int
+    reverb: float
+
+
+def parse_modacous(data: bytes) -> ModuleAcoustics | None:
+    """Parse a 12-byte MODACOUS payload."""
+    if len(data) < 12:
+        return None
+    try:
+        env_index, reverb = struct.unpack_from("<if", data, 0)
+    except struct.error:
+        return None
+    return ModuleAcoustics(env_index=env_index, reverb=reverb)
+
+
+@dataclass
+class AltLocation:
+    """One AltObjectLocation record (36 B): position 3xi32,
+    orientation quat 4xf32, spares (OBCHUNK.HPP:475-480)."""
+    position: tuple[int, int, int]
+    orientation: tuple[float, float, float, float]
+
+
+@dataclass
+class AltLocat:
+    """ALTLOCAT payload: group i32, spare i32, num_locations i32,
+    then AltObjectLocation records (OBCHUNK.CPP:1353-1374)."""
+    group: int
+    locations: list[AltLocation] = field(default_factory=list)
+
+
+ALTLOCAT_MAX = 1024
+
+
+def parse_altlocat(data: bytes) -> AltLocat | None:
+    """Parse an ALTLOCAT payload; None when malformed/implausible."""
+    if len(data) < 12:
+        return None
+    try:
+        group, _spare, num = struct.unpack_from("<iii", data, 0)
+        if num < 0 or num > ALTLOCAT_MAX:
+            return None
+        locations: list[AltLocation] = []
+        off = 12
+        for _ in range(num):
+            if len(data) < off + 36:
+                return None
+            pos = struct.unpack_from("<iii", data, off)
+            quat = struct.unpack_from("<ffff", data, off + 12)
+            locations.append(AltLocation(position=pos, orientation=quat))
+            off += 36
+        return AltLocat(group=group, locations=locations)
+    except (struct.error, IndexError) as e:
+        log.warning(f"parse_altlocat: {type(e).__name__}: {e}")
+        return None
+
+
+def parse_aimodsla(data: bytes) -> int | None:
+    """AIMODSLA payload: MasterModuleIndex i32 (wpchunk.cpp:500-505)."""
+    if len(data) < 4:
+        return None
+    return struct.unpack_from("<i", data, 0)[0]
+
+
+def parse_avpgenex_altlocat(data: bytes) -> AltLocat | None:
+    """ALTLOCAT child of an AVPGENEX payload (generator alt locations)."""
+    children = parse_chunks(data, quiet=True)
+    if children is None:
+        return None
+    for cid, cdata in children:
+        if cid == "ALTLOCAT":
+            return parse_altlocat(cdata)
+    return None
+
+
 def parse_soundob2(data: bytes) -> SoundOb2 | None:
     """Parse a SOUNDOB2 payload into a SoundOb2, or None if malformed."""
     if len(data) < SOUNDOB2_MIN_SIZE:

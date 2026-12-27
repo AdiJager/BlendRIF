@@ -15,9 +15,9 @@ namespace small.
 """
 
 from .shapes import (
-    ShpHead, ObjHead, ShpExtFl, SubShapeHead,
+    ShpHead, ObjHead, ShpExtFl, SubShapeHead, ShapeCentre,
     parse_shphead1, parse_objhead1, parse_shpextfl,
-    parse_subshphead, parse_shpmorph,
+    parse_subshphead, parse_shpmorph, parse_shpcentr,
 )
 from .bitmaps import (
     BitmapEntry, ImageDescriptor, MatchImgRule, MatchImg, ClrLookp,
@@ -27,10 +27,11 @@ from .lights import StdLight, PlacedObjectLight, parse_stdlight, parse_plobjlit
 from .level_track import TrackSection, LevelTrack, parse_objtrak2
 from .markers import (
     DumObj, PlachId, AvpGener, SoundOb2, AvpStart, CamOrign,
-    PathPoint, AvpPath2, GenExSet,
+    PathPoint, AvpPath2, GenExSet, ModuleAcoustics, AltLocation, AltLocat,
     parse_dumobjdt, parse_dumobjtx, parse_plachidt,
     parse_avpgener, parse_soundob2, parse_avpstart,
     parse_camorign, parse_avppath2, parse_genexset, parse_avpgenex,
+    parse_modacous, parse_altlocat, parse_aimodsla, parse_avpgenex_altlocat,
 )
 from .waypoints import (
     WaypointLink, Waypoint, ModuleWaypoints,
@@ -56,9 +57,9 @@ from .strategies import (
 
 __all__ = [
     # shapes
-    "ShpHead", "ObjHead", "ShpExtFl", "SubShapeHead",
+    "ShpHead", "ObjHead", "ShpExtFl", "SubShapeHead", "ShapeCentre",
     "parse_shphead1", "parse_objhead1", "parse_shpextfl",
-    "parse_subshphead", "parse_shpmorph",
+    "parse_subshphead", "parse_shpmorph", "parse_shpcentr",
     # bitmaps
     "BitmapEntry", "ImageDescriptor", "MatchImgRule", "MatchImg", "ClrLookp",
     "parse_bitmap_list", "parse_image_descriptor", "parse_matchimg",
@@ -69,10 +70,13 @@ __all__ = [
     "TrackSection", "LevelTrack", "parse_objtrak2",
     # markers
     "DumObj", "PlachId", "AvpGener", "SoundOb2", "AvpStart", "CamOrign",
-    "PathPoint", "AvpPath2", "GenExSet",
+    "PathPoint", "AvpPath2", "GenExSet", "ModuleAcoustics",
+    "AltLocation", "AltLocat",
     "parse_dumobjdt", "parse_dumobjtx", "parse_plachidt",
     "parse_avpgener", "parse_soundob2", "parse_avpstart",
     "parse_camorign", "parse_avppath2", "parse_genexset", "parse_avpgenex",
+    "parse_modacous", "parse_altlocat", "parse_aimodsla",
+    "parse_avpgenex_altlocat",
     # waypoints
     "WaypointLink", "Waypoint", "ModuleWaypoints",
     "parse_waypoint", "first_ground_index", "split_alien_waypoints",

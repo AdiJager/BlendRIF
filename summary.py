@@ -116,6 +116,10 @@ def print_summary(op, scan, state, counters, ctx):
         log.info(f"  Objectives:           {counters.obj_virtual} virtual"
                  + (f"  [{counters.obj_skipped} skipped]"
                     if counters.obj_skipped else ""))
+    if counters.altloc or counters.altloc_skipped:
+        log.info(f"  Alt.Locations:        {counters.altloc} empties"
+                 + (f"  [{counters.altloc_skipped} skipped]"
+                    if counters.altloc_skipped else ""))
     if op.import_waypoints:
         n_ground = sum(g.n_ground for g in scan.waypoint_groups)
         log.info(f"  Waypoints (Alien):    {counters.waypoints} "

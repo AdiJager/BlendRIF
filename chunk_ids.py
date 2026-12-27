@@ -68,6 +68,11 @@ class Chunk:
     AVPGENNM = "AVPGENNM"
     GENEXSET = "GENEXSET"
     PLOBJLIT = "PLOBJLIT"
+    SHPCENTR = "SHPCENTR"
+    MODACOUS = "MODACOUS"
+    AIMODSLA = "AIMODSLA"
+    AIMODMAS = "AIMODMAS"
+    ALTLOCAT = "ALTLOCAT"
 
     # --- markers ------------------------------------------------------
     DUMOBJDT = "DUMOBJDT"

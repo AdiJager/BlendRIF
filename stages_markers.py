@@ -19,7 +19,7 @@ from .empties import (
     create_sound_empties, create_avpstart_empties,
     create_camorign_empties, create_path_curves, create_waypoint_objects,
     create_virtual_switch_objects, create_objective_objects,
-    OBJECTIVE_TYPES,
+    create_altloc_objects, OBJECTIVE_TYPES,
 )
 from .parsers.strategies import DeathVolume
 
@@ -37,6 +37,7 @@ class StageVirtualConfig:
     import_switches: bool
     import_kill_zones: bool
     import_objectives: bool
+    import_alt_locations: bool
     scale: float
 
 
@@ -127,7 +128,10 @@ def run_stage_virtual(cfg: StageVirtualConfig, scan, counters, base, cols):
                  if isinstance(v.strategy, DeathVolume)]
     objectives = [v for v in scan.virtual_objects
                   if isinstance(v.strategy, OBJECTIVE_TYPES)]
-    if not switches and not killzones and not objectives:
+    n_altlocs = (sum(len(a.locations) for a in scan.altlocat_info.values())
+                 + sum(len(a.locations)
+                       for a in scan.generator_altlocs.values()))
+    if not switches and not killzones and not objectives and not n_altlocs:
         return
     log.info("")
     log.info("--- Stage 3b: Virtual Switches / Kill Zones / Objectives ---")
@@ -137,6 +141,8 @@ def run_stage_virtual(cfg: StageVirtualConfig, scan, counters, base, cols):
         counters.kill_skipped += len(killzones)
     if not cfg.import_objectives:
         counters.obj_skipped += len(objectives)
+    if not cfg.import_alt_locations:
+        counters.altloc_skipped += n_altlocs
     if (cfg.import_switches and switches) or (cfg.import_kill_zones and killzones):
         n_sw, n_kill = create_virtual_switch_objects(
             scan.virtual_objects, base, cfg.scale,
@@ -149,6 +155,12 @@ def run_stage_virtual(cfg: StageVirtualConfig, scan, counters, base, cols):
         counters.obj_virtual += create_objective_objects(
             scan.virtual_objects, base, cfg.scale, cols["objectives"])
         log.info(f"  Virtual objectives: {counters.obj_virtual}")
+    if cfg.import_alt_locations and n_altlocs and cols.get("alt_locations") is not None:
+        counters.altloc += create_altloc_objects(
+            scan, base, cfg.scale, cols["alt_locations"])
+        log.info(f"  Alt locations: {counters.altloc}")
+    if counters.altloc_skipped:
+        log.info(f"  Alt locations skipped (option off): {counters.altloc_skipped}")
     if counters.sw_skipped:
         log.info(f"  Switches skipped (option off): {counters.sw_skipped}")
     if counters.kill_skipped:

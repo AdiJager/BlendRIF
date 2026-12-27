@@ -50,6 +50,7 @@ from .props import (
     AVP_PROP_SWITCH_TARGETS, AVP_PROP_SWITCH_LINKS, AVP_PROP_SWITCH_TARGET,
     AVP_PROP_SWITCH_ASSOC_DOOR, AVP_PROP_TRIGGER_MIN, AVP_PROP_TRIGGER_MAX,
     AVP_PROP_VOLUME_MIN, AVP_PROP_VOLUME_MAX, AVP_PROP_DAMAGE,
+    AVP_PROP_ALTLOC_GROUP, AVP_PROP_ALTLOC_INDEX, AVP_PROP_INDEX,
     AVP_PROP_MESSAGE_STRING, AVP_PROP_MISSION_DESC, AVP_PROP_MISSION_COMPLETE,
     AVP_PROP_MISSION_NUMBER, AVP_PROP_MISSION_EFFECT,
     AVP_PROP_MISSION_TARGETS, AVP_PROP_MISSION_REQUESTS,
@@ -59,6 +60,7 @@ from .props import (
     AVP_TYPE_PATH, AVP_TYPE_LIGHT, AVP_TYPE_WAYPOINT,
     AVP_TYPE_SWITCH, AVP_TYPE_KILL_ZONE,
     AVP_TYPE_MESSAGE, AVP_TYPE_MISSION, AVP_TYPE_SELFDESTRUCT,
+    AVP_TYPE_ALT_LOCATION,
 )
 from .parsers.strategies import (
     AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MissionObjective,
@@ -630,6 +632,42 @@ def objective_props(parsed) -> dict:
 
 
 OBJECTIVE_TYPES = (TextMessage, MissionObjective, SelfDestruct)
+
+
+def create_altloc_objects(scan, base, scale, collection) -> int:
+    """One empty per ALTLOCAT location (placements and generators).
+
+    Positions are absolute AvP world coordinates (the game teleports
+    objects to position*local_scale, Objsetup.cpp:567-576), so they
+    convert with world_pos only - no parent offset. Orientation uses
+    the stored quaternion in the same direct form as other markers.
+    """
+    n = 0
+
+    def _emit(parent_name, parent_index, alt, tag_prefix):
+        nonlocal n
+        for j, loc in enumerate(alt.locations):
+            obj_name = _safe_name(base, "altloc", f"{parent_name}_{j}", n)
+            create_empty(
+                obj_name, world_pos(loc.position, scale),
+                loc.orientation, display='PLAIN_AXES',
+                size=0.5 * max(scale, 0.1), collection=collection,
+                props={
+                    AVP_PROP_TYPE: AVP_TYPE_ALT_LOCATION,
+                    AVP_PROP_NAME: parent_name,
+                    AVP_PROP_ALTLOC_GROUP: alt.group,
+                    AVP_PROP_ALTLOC_INDEX: j,
+                    AVP_PROP_INDEX: parent_index,
+                })
+            n += 1
+
+    for pi, alt in sorted(scan.altlocat_info.items()):
+        oh = scan.all_obj_headers[pi] if pi < len(scan.all_obj_headers) else None
+        parent_name = (oh.tag if oh and oh.tag else f"obj{pi}")
+        _emit(parent_name, oh.index_num if oh else -1, alt, "placed")
+    for gen_name, alt in sorted(scan.generator_altlocs.items()):
+        _emit(gen_name, -1, alt, "generator")
+    return n
 
 
 def create_objective_objects(virtual_objects, base, scale, collection) -> int:
