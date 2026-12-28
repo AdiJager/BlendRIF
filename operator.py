@@ -69,6 +69,7 @@ from .shape_processor import ImportContext
 from .presets import PRESET_ITEMS, apply_preset
 from .operator_stats import ImportStats, ImportCounters
 from .operator_ui import draw_operator_panels
+from .props import AVP_PROP_SHBMPNAM_COUNT
 from .summary import print_summary
 from .stages_geometry import (
     run_stage_geometry, run_stage_char_hierarchy, run_stage_morph,
@@ -438,6 +439,15 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             optional.add("alt_locations")
         cols = create_import_collections(base, enable_optional=optional)
         log.info(f"Created collection: {cols['__main__'].name}")
+        if scan.shmpnam_entries:
+            _main = cols["__main__"]
+            _main[AVP_PROP_SHBMPNAM_COUNT] = len(scan.shmpnam_entries)
+            for _i, _e in enumerate(scan.shmpnam_entries):
+                _main[f"avp_shbmpnam_{_i}_rif"] = _e.rifname
+                _main[f"avp_shbmpnam_{_i}_shape"] = _e.shapename
+                _main[f"avp_shbmpnam_{_i}_flags"] = _e.flags
+                _main[f"avp_shbmpnam_{_i}_version"] = _e.version_num
+                _main[f"avp_shbmpnam_{_i}_bitmaps"] = ",".join(_e.bitmaps)
 
         tex_stats = TextureStats()
         if self.import_materials and discovered.textures:

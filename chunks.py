@@ -48,6 +48,7 @@ class ShapeGroup:
     frags: bytes | None = None      # SHPFRAGS
     centr: bytes | None = None      # SHPCENTR
     shape_name: str | None = None   # SHPFNAME (subshape name)
+    pcinf: bytes | None = None      # SHPPCINF payload
 
 
 @dataclass
@@ -241,6 +242,7 @@ def collect_rebshape(decoded: bytes,
             ext_fl=_first(g.get(Chunk.SHPEXTFL)),
             frags=_first(g.get(Chunk.SHPFRAGS)),
             centr=_first(g.get(Chunk.SHPCENTR)),
+            pcinf=_first(g.get(Chunk.SHPPCINF)),
         )
         for g in raw_groups
     ]

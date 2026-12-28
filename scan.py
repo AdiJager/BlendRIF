@@ -50,8 +50,12 @@ from .chunk_ids import Chunk
 from .config import PICKUP_IOT_TYPES, STRAT_NEW_SIMPLE_OBJECT
 from .utils import log
 from .materials import build_matchimg_index
-from .parsers.bitmaps import parse_bitmap_list, parse_matchimg, parse_clrlookp
-from .parsers.shapes import parse_shphead1, parse_objhead1, parse_shpmorph
+from .parsers.bitmaps import (
+    parse_bitmap_list, parse_matchimg, parse_clrlookp, parse_shbmpnam,
+)
+from .parsers.shapes import (
+    parse_shphead1, parse_objhead1, parse_shpmorph, parse_shppcinf,
+)
 from .parsers.lights import parse_plobjlit
 from .parsers.markers import (
     parse_altlocat, parse_avpgenex, parse_avpgenex_altlocat,
@@ -184,6 +188,8 @@ class ScanResult:
     modflags: dict = field(default_factory=dict)        # int -> int
     plobjlit_info: dict = field(default_factory=dict)   # int -> PlacedObjectLight
     shape_centres: list = field(default_factory=list)   # per shape: ShapeCentre|None
+    shape_pcinfo: list = field(default_factory=list)    # per shape: PolyChangeInfo|None
+    shmpnam_entries: list = field(default_factory=list)  # list[ExternalShapeBmps]
     modacous_info: dict = field(default_factory=dict)   # placement -> ModuleAcoustics
     aimod_master: set = field(default_factory=set)      # placements with AIMODMAS
     aimod_slave: dict = field(default_factory=dict)     # placement -> master index
@@ -347,6 +353,14 @@ class RifScanner:
                     log.info(f"CLRLOOKP: table of {len(p.table)} colors")
                     break
 
+        for sb in find_all_chunks(decoded, Chunk.SHBMPNAM, max_depth=8,
+                                  resync_max=resync_max):
+            entry = parse_shbmpnam(sb)
+            if entry is not None:
+                scan.shmpnam_entries.append(entry)
+        if scan.shmpnam_entries:
+            log.info(f"SHBMPNAM: {len(scan.shmpnam_entries)} entrie(s)")
+
     def _scan_shapes(self, decoded, scan, resync_max):
         """Read SHAPES and RBOBJECTS; build the id/tag lookup tables."""
         # Every ObjHead that references a shape_id is appended to
@@ -364,6 +378,10 @@ class RifScanner:
         ]
         scan.shape_centres = [
             parse_shpcentr(g.centr) if g.centr else None
+            for g in scan.shapes
+        ]
+        scan.shape_pcinfo = [
+            parse_shppcinf(g.pcinf) if g.pcinf else None
             for g in scan.shapes
         ]
 

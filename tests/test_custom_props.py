@@ -291,5 +291,36 @@ class TestParticleGenerators(_ColCase):
         self.assertAlmostEqual(obj.location.x, 1.0)
 
 
+class TestShbmpnamShppcinf(unittest.TestCase):
+    def test_parse_shmpnam(self):
+        from avp_rif_importer.parsers.bitmaps import parse_shbmpnam
+
+        entry = struct.pack("<I", 1) \
+            + struct.pack("<iiiii", 0, 5, 0, 0, 0) + b"tex.bmp\x00" \
+            + struct.pack("<ii", 0, 0)[:0]  # (name already padded to 4)
+        # entry block so far: 4 + 20 + 8 = 32 bytes, aligned.
+        payload = entry + b"Weapons.rif\x00" + b"Chair1\x00\x00" \
+            + struct.pack("<ii", 3, 7) + b"\x00" * 48
+        parsed = parse_shbmpnam(payload)
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed.rifname, "Weapons.rif")
+        self.assertEqual(parsed.shapename, "Chair1")
+        self.assertEqual((parsed.flags, parsed.version_num), (3, 7))
+        self.assertEqual(parsed.bitmaps, ("tex.bmp",))
+
+    def test_parse_shppcinf(self):
+        from avp_rif_importer.parsers.shapes import parse_shppcinf
+
+        payload = struct.pack("<ii", 100, 2) \
+            + struct.pack("<iii", 1, 10, 20) \
+            + struct.pack("<iii", 5, 30, 40)
+        pc = parse_shppcinf(payload)
+        self.assertIsNotNone(pc)
+        self.assertEqual(pc.original_num_verts, 100)
+        self.assertEqual(pc.changes, ((1, 10, 20), (5, 30, 40)))
+        self.assertIsNone(parse_shppcinf(b"\x00" * 4))
+        self.assertIsNone(parse_shppcinf(struct.pack("<ii", 1, 9999)))
+
+
 if __name__ == "__main__":
     unittest.main()

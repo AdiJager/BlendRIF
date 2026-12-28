@@ -165,6 +165,56 @@ def parse_matchimg(data: bytes) -> MatchImg | None:
         return None
 
 
+@dataclass
+class ExternalShapeBmps:
+    """One SHBMPNAM entry (BMPNAMES.CPP:496-569): bitmap list of an
+    external shape (rifname + shapename) from a GAMEMODE chunk."""
+    rifname: str
+    shapename: str
+    flags: int
+    version_num: int
+    bitmaps: tuple[str, ...] = ()
+
+
+def parse_shbmpnam(data: bytes) -> ExternalShapeBmps | None:
+    """Parse an SHBMPNAM payload: Chunk_With_BMPs bitmap block
+    (header word + 20-byte records), then rifname/shapename strings,
+    flags, version_num and 12 reserved ints."""
+    if len(data) < 4:
+        return None
+    try:
+        header = struct.unpack_from("<I", data, 0)[0]
+        count = header & 0xFFFF
+        if count > 4096:
+            return None
+        pos = 4
+        names: list[str] = []
+        for _ in range(count):
+            if pos + 20 > len(data):
+                return None
+            end = data.find(b"\x00", pos + 20)
+            if end < 0:
+                return None
+            raw = data[pos + 20:end].decode("latin-1")
+            names.append(raw)
+            pos = end + 1
+            while pos % 4 != 0:
+                pos += 1
+        rifname, pos = read_cstr(data, pos)
+        shapename, pos = read_cstr(data, pos)
+        # game pads once, jointly after both strings (BMPNAMES.CPP:559)
+        pos = (pos + 3) & ~3
+        if len(data) < pos + 8:
+            return None
+        flags, version_num = struct.unpack_from("<ii", data, pos)
+        return ExternalShapeBmps(rifname=rifname, shapename=shapename,
+                                 flags=flags, version_num=version_num,
+                                 bitmaps=tuple(names))
+    except (struct.error, IndexError) as e:
+        log.warning(f"parse_shbmpnam: {type(e).__name__}: {e}")
+        return None
+
+
 def parse_clrlookp(data: bytes) -> ClrLookp | None:
     """Parse a CLRLOOKP payload into a ClrLookp, or None if malformed."""
     if len(data) < 4:

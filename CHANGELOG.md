@@ -6,6 +6,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.7] - 2026-12-28
+
+### Added
+
+- **SHBMPNAM entries.** External-shape bitmap lists (`SHBMPNAM`
+  chunks from GAMEMODE) are recorded as custom properties on the
+  main level collection (`avp_shbmpnam_count` plus per-entry
+  rif/shape/flags/version/bitmaps keys).
+- **SHPPCINF poly-change info.** Meshes built from shapes carrying
+  `SHPPCINF` gain `avp_poly_original_verts` and `avp_poly_changes`
+  properties. Subshape-level records are not represented (subshape
+  geometry is merged into the parent shape mesh).
+
 ## [1.7.6] - 2026-12-28
 
 ### Added

@@ -69,7 +69,8 @@ from .props import (
     AVP_PROP_FRAG_NAME, AVP_PROP_FRAG_PARENT, AVP_PROP_FRAG_TYPE,
     AVP_PROP_INDEX,
     AVP_PROP_MOD_FLAGS, AVP_PROP_NOTES, AVP_PROP_OBJ_FLAGS,
-    AVP_PROP_PICKUP_TYPE, AVP_PROP_RESOURCE_NAME,
+    AVP_PROP_PICKUP_TYPE, AVP_PROP_POLY_CHANGES, AVP_PROP_POLY_ORIG_VERTS,
+    AVP_PROP_RESOURCE_NAME,
     AVP_PROP_SHAPE_ID, AVP_PROP_SHAPE_FLAGS, AVP_PROP_SHAPE_LOCK_USER,
     AVP_PROP_SHAPE_VERSION, AVP_PROP_STRAT_TYPE,
     AVP_TYPE_FRAGMENT, AVP_TYPE_MORPH, AVP_TYPE_NAMED_RESOURCE,
@@ -160,6 +161,17 @@ def _apply_parent_frag_props(scan, shp_idx: int, obj) -> None:
                 break
     for k, v in frag_sound_props(sound).items():
         _set_prop(obj, k, v)
+
+
+def _apply_pcinf_props(obj, pcinfo) -> None:
+    """Record SHPPCINF poly-change summary on a mesh."""
+    if obj is None or pcinfo is None:
+        return
+    _set_prop(obj, AVP_PROP_POLY_ORIG_VERTS, pcinfo.original_num_verts)
+    flat: list[int] = []
+    for poly_no, before, after in pcinfo.changes:
+        flat.extend((poly_no, before, after))
+    _set_prop(obj, AVP_PROP_POLY_CHANGES, tuple(flat))
 
 
 def _apply_shape_header_props(obj, header) -> None:
@@ -338,6 +350,9 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                         _apply_shape_header_props(
                             obj, scan.shape_headers[shp_idx]
                             if shp_idx < len(scan.shape_headers) else None)
+                        _apply_pcinf_props(
+                            obj, scan.shape_pcinfo[shp_idx]
+                            if shp_idx < len(scan.shape_pcinfo) else None)
                         if shp_idx < len(scan.shape_centres) \
                                 and scan.shape_centres[shp_idx] is not None:
                             _sc = scan.shape_centres[shp_idx]
@@ -404,6 +419,9 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                     _apply_shape_header_props(
                         obj, scan.shape_headers[i]
                         if i < len(scan.shape_headers) else None)
+                    _apply_pcinf_props(
+                        obj, scan.shape_pcinfo[i]
+                        if i < len(scan.shape_pcinfo) else None)
                     lx, ly, lz = ref.location
                     ax, ay, az = apply_axis(lx, ly, lz)
                     _set_prop(obj, AVP_PROP_FRAG_LOC,
@@ -426,6 +444,9 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                     _apply_shape_header_props(
                         obj, scan.shape_headers[i]
                         if i < len(scan.shape_headers) else None)
+                    _apply_pcinf_props(
+                        obj, scan.shape_pcinfo[i]
+                        if i < len(scan.shape_pcinfo) else None)
         except (ValueError, RuntimeError, KeyError) as e:
             log.error(f"  [named-resource {i:03d}] ERR: {type(e).__name__}: {e}")
 

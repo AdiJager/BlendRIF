@@ -15,13 +15,15 @@ namespace small.
 """
 
 from .shapes import (
-    ShpHead, ObjHead, ShpExtFl, SubShapeHead, ShapeCentre,
+    ShpHead, ObjHead, ShpExtFl, SubShapeHead, ShapeCentre, PolyChangeInfo,
     parse_shphead1, parse_objhead1, parse_shpextfl,
-    parse_subshphead, parse_shpmorph, parse_shpcentr,
+    parse_subshphead, parse_shpmorph, parse_shpcentr, parse_shppcinf,
 )
 from .bitmaps import (
     BitmapEntry, ImageDescriptor, MatchImgRule, MatchImg, ClrLookp,
+    ExternalShapeBmps,
     parse_bitmap_list, parse_image_descriptor, parse_matchimg, parse_clrlookp,
+    parse_shbmpnam,
 )
 from .lights import StdLight, PlacedObjectLight, parse_stdlight, parse_plobjlit
 from .level_track import TrackSection, LevelTrack, parse_objtrak2
@@ -68,10 +70,11 @@ __all__ = [
     "ShpHead", "ObjHead", "ShpExtFl", "SubShapeHead", "ShapeCentre",
     "parse_shphead1", "parse_objhead1", "parse_shpextfl",
     "parse_subshphead", "parse_shpmorph", "parse_shpcentr",
+    "PolyChangeInfo", "parse_shppcinf",
     # bitmaps
     "BitmapEntry", "ImageDescriptor", "MatchImgRule", "MatchImg", "ClrLookp",
     "parse_bitmap_list", "parse_image_descriptor", "parse_matchimg",
-    "parse_clrlookp",
+    "parse_clrlookp", "ExternalShapeBmps", "parse_shbmpnam",
     # lights
     "StdLight", "PlacedObjectLight", "parse_stdlight", "parse_plobjlit",
     # level tracks

@@ -177,6 +177,28 @@ def parse_shpcentr(data: bytes) -> ShapeCentre | None:
 
 
 @dataclass
+class PolyChangeInfo:
+    """SHPPCINF payload: original_num_verts + (poly, before, after) triples."""
+    original_num_verts: int
+    changes: tuple[tuple[int, int, int], ...] = ()
+
+
+def parse_shppcinf(data: bytes) -> PolyChangeInfo | None:
+    """Parse a SHPPCINF payload (SHPCHUNK.CPP:2868-2893)."""
+    if len(data) < 8:
+        return None
+    try:
+        orig, n = struct.unpack_from("<ii", data, 0)
+        if n < 0 or n > 100000 or len(data) < 8 + 12 * n:
+            return None
+        changes = tuple(
+            struct.unpack_from("<iii", data, 8 + 12 * i) for i in range(n))
+    except struct.error:
+        return None
+    return PolyChangeInfo(original_num_verts=orig, changes=changes)
+
+
+@dataclass
 class SubShapeHead:
     """Header of one morph-target sub-shape (SUBSHPHD)."""
     flags: int
