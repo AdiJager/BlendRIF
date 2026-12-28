@@ -158,6 +158,10 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                     "to the Switches collection with their strategy properties, "
                     "and virtual switches (SPECLOBJ) become empties - area "
                     "switches as trigger-volume boxes. Off by default")
+    import_particle_generators: bpy.props.BoolProperty(
+        name="Import Particle Generators", default=False,
+        description="Import particle emitters (PARGENER) as empties in the "
+                    "Generators collection. Off by default")
     import_alt_locations: bpy.props.BoolProperty(
         name="Import Alt. Locations", default=False,
         description="Create empties at alternate-location positions "
@@ -335,7 +339,8 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         log.info(f"Scale={self.scale}, Pivot={self.pivot_mode}, "
                  f"Fragments={'ON' if self.import_fragments else 'OFF'}, "
                  f"Objectives={'ON' if self.import_objectives else 'OFF'}, "
-                 f"AltLoc={'ON' if self.import_alt_locations else 'OFF'}")
+                 f"AltLoc={'ON' if self.import_alt_locations else 'OFF'}, "
+                 f"ParGen={'ON' if self.import_particle_generators else 'OFF'}")
         log.info(f"Import Materials={'ON' if self.import_materials else 'OFF'}")
         log.info(f"Auto Smooth={'ON' if self.auto_smooth else 'OFF'}"
                  + (f" ({smooth_deg:.1f} deg)" if self.auto_smooth else ""))
@@ -464,6 +469,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             import_kill_zones=self.import_kill_zones,
             import_objectives=self.import_objectives,
             import_alt_locations=self.import_alt_locations,
+            import_particle_generators=self.import_particle_generators,
             placed_positions=scan.placed_positions,
             all_objects=scan.all_obj_headers,
             level_hint=scan.level_name,
@@ -566,6 +572,8 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                                import_kill_zones=self.import_kill_zones,
                                import_objectives=self.import_objectives,
                                import_alt_locations=self.import_alt_locations,
+                               import_particle_generators=self.import_particle_generators,
+                               import_avpgener=self.import_avpgener,
                                scale=scale),
             scan, counters, base, cols,
         )

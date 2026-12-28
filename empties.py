@@ -71,7 +71,13 @@ from .props import (
     AVP_TYPE_PATH, AVP_TYPE_LIGHT, AVP_TYPE_WAYPOINT,
     AVP_TYPE_SWITCH, AVP_TYPE_KILL_ZONE,
     AVP_TYPE_MESSAGE, AVP_TYPE_MISSION, AVP_TYPE_SELFDESTRUCT,
-    AVP_TYPE_ALT_LOCATION,
+    AVP_TYPE_ALT_LOCATION, AVP_TYPE_PARTICLE_GEN,
+    AVP_PROP_PARGEN_TYPE, AVP_PROP_PARGEN_TIME, AVP_PROP_PARGEN_PROB,
+    AVP_PROP_PARGEN_SPEED, AVP_PROP_PARGEN_QUANTITY, AVP_PROP_PARGEN_ID,
+    AVP_PROP_PARGEN_PARENT, AVP_PROP_IND_SOUND_INDEX, AVP_PROP_IND_SOUND_WAV,
+    AVP_PROP_IND_SOUND_INNER, AVP_PROP_IND_SOUND_OUTER,
+    AVP_PROP_IND_SOUND_VOLUME, AVP_PROP_IND_SOUND_PITCH,
+    AVP_PROP_IND_SOUND_EXTRA, AVP_PROP_IND_SOUND_FLAGS,
 )
 from .parsers.strategies import (
     AreaSwitch, BinSwitch, DeathVolume, DoorStrategy, FanStrategy,
@@ -755,6 +761,47 @@ def create_altloc_objects(scan, base, scale, collection) -> int:
         _emit(parent_name, oh.index_num if oh else -1, alt, "placed")
     for gen_name, alt in sorted(scan.generator_altlocs.items()):
         _emit(gen_name, -1, alt, "generator")
+    for pg in getattr(scan, "particle_generators", []):
+        if pg.altloc is not None:
+            _emit(pg.data.name, -1, pg.altloc, "particle")
+    return n
+
+
+def create_particle_generator_empties(particle_generators, base, scale,
+                                      collection) -> int:
+    """One sphere empty per PARGENER emitter, with PARGENDA props and
+    INDSOUND props when the emitter carries a sound chunk."""
+    n = 0
+    for pg in particle_generators:
+        d = pg.data
+        props = {
+            AVP_PROP_TYPE: AVP_TYPE_PARTICLE_GEN,
+            AVP_PROP_NAME: d.name,
+            AVP_PROP_PARGEN_TYPE: d.type,
+            AVP_PROP_FLAGS: d.flags,
+            AVP_PROP_PARGEN_TIME: d.time,
+            AVP_PROP_PARGEN_PROB: d.probability,
+            AVP_PROP_PARGEN_SPEED: d.speed,
+            AVP_PROP_PARGEN_QUANTITY: d.quantity,
+            AVP_PROP_PARGEN_ID: tuple(d.id),
+            AVP_PROP_PARGEN_PARENT: tuple(d.parent_id),
+        }
+        if pg.sound is not None:
+            s = pg.sound
+            props[AVP_PROP_IND_SOUND_INDEX] = s.index
+            props[AVP_PROP_IND_SOUND_WAV] = s.wav_name
+            props[AVP_PROP_IND_SOUND_INNER] = s.inner_range
+            props[AVP_PROP_IND_SOUND_OUTER] = s.outer_range
+            props[AVP_PROP_IND_SOUND_VOLUME] = s.max_volume
+            props[AVP_PROP_IND_SOUND_PITCH] = s.pitch
+            props[AVP_PROP_IND_SOUND_EXTRA] = tuple(s.extra_data)
+            props[AVP_PROP_IND_SOUND_FLAGS] = s.flags
+        obj_name = _safe_name(base, "pargen", d.name, n)
+        create_empty(obj_name, world_pos(d.location, scale),
+                     d.orientation, display='SPHERE',
+                     size=0.5 * max(scale, 0.1),
+                     collection=collection, props=props)
+        n += 1
     return n
 
 

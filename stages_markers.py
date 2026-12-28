@@ -19,7 +19,8 @@ from .empties import (
     create_sound_empties, create_avpstart_empties,
     create_camorign_empties, create_path_curves, create_waypoint_objects,
     create_virtual_switch_objects, create_objective_objects,
-    create_altloc_objects, OBJECTIVE_TYPES,
+    create_altloc_objects, create_particle_generator_empties,
+    OBJECTIVE_TYPES,
 )
 from .parsers.strategies import DeathVolume
 
@@ -38,6 +39,8 @@ class StageVirtualConfig:
     import_kill_zones: bool
     import_objectives: bool
     import_alt_locations: bool
+    import_particle_generators: bool
+    import_avpgener: bool
     scale: float
 
 
@@ -131,7 +134,8 @@ def run_stage_virtual(cfg: StageVirtualConfig, scan, counters, base, cols):
     n_altlocs = (sum(len(a.locations) for a in scan.altlocat_info.values())
                  + sum(len(a.locations)
                        for a in scan.generator_altlocs.values()))
-    if not switches and not killzones and not objectives and not n_altlocs:
+    if not switches and not killzones and not objectives and not n_altlocs \
+            and not scan.particle_generators:
         return
     log.info("")
     log.info("--- Stage 3b: Virtual Switches / Kill Zones / Objectives ---")
@@ -143,6 +147,8 @@ def run_stage_virtual(cfg: StageVirtualConfig, scan, counters, base, cols):
         counters.obj_skipped += len(objectives)
     if not cfg.import_alt_locations:
         counters.altloc_skipped += n_altlocs
+    if not cfg.import_particle_generators:
+        counters.pargen_skipped += len(scan.particle_generators)
     if (cfg.import_switches and switches) or (cfg.import_kill_zones and killzones):
         n_sw, n_kill = create_virtual_switch_objects(
             scan.virtual_objects, base, cfg.scale,
@@ -161,6 +167,13 @@ def run_stage_virtual(cfg: StageVirtualConfig, scan, counters, base, cols):
         log.info(f"  Alt locations: {counters.altloc}")
     if counters.altloc_skipped:
         log.info(f"  Alt locations skipped (option off): {counters.altloc_skipped}")
+    if cfg.import_particle_generators and scan.particle_generators:
+        counters.pargen += create_particle_generator_empties(
+            scan.particle_generators, base, cfg.scale, cols["generators"])
+        log.info(f"  Particle generators: {counters.pargen}")
+    if counters.pargen_skipped:
+        log.info(f"  Particle generators skipped (option off): "
+                 f"{counters.pargen_skipped}")
     if counters.sw_skipped:
         log.info(f"  Switches skipped (option off): {counters.sw_skipped}")
     if counters.kill_skipped:

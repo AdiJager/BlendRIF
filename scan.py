@@ -55,7 +55,7 @@ from .parsers.shapes import parse_shphead1, parse_objhead1, parse_shpmorph
 from .parsers.lights import parse_plobjlit
 from .parsers.markers import (
     parse_altlocat, parse_avpgenex, parse_avpgenex_altlocat,
-    parse_modacous, parse_plachidt,
+    parse_indsound, parse_modacous, parse_pargendata, parse_plachidt,
 )
 from .parsers.shapes import parse_shpcentr
 from .parsers.waypoints import parse_waypoint, split_alien_waypoints
@@ -121,6 +121,15 @@ class VirtualObject:
 
 
 @dataclass
+class ParticleGenerator:
+    """One SPECLOBJ > PARGENER record: PARGENDA data + optional
+    INDSOUND and ALTLOCAT children."""
+    data: object                 # ParticleGeneratorData
+    sound: object | None = None  # IndexedSound
+    altloc: object | None = None  # AltLocat
+
+
+@dataclass
 class ModuleWaypointGroup:
     """Alien waypoints of one AI module, with the module they belong to.
 
@@ -180,6 +189,7 @@ class ScanResult:
     aimod_slave: dict = field(default_factory=dict)     # placement -> master index
     altlocat_info: dict = field(default_factory=dict)   # placement -> AltLocat
     generator_altlocs: dict = field(default_factory=dict)  # gen name -> AltLocat
+    particle_generators: list = field(default_factory=list)  # list[ParticleGenerator]
     # Virtual objects (SPECLOBJ > VIOBJECT) with their strategies.
     virtual_objects: list = field(default_factory=list)  # list[VirtualObject]
     # Multi-map, one entry per unique shape_id, each holding every
@@ -452,6 +462,10 @@ class RifScanner:
                     vo = self._parse_virtual_object(cdata)
                     if vo is not None:
                         scan.virtual_objects.append(vo)
+                elif cid == Chunk.PARGENER:
+                    pg = self._parse_particle_generator(cdata)
+                    if pg is not None:
+                        scan.particle_generators.append(pg)
                 elif cid == Chunk.AVPGENEX:
                     gname, settings = parse_avpgenex(cdata)
                     if gname and settings is not None \
@@ -469,6 +483,27 @@ class RifScanner:
                  f"CAMORIGN: {len(scan.camorign_list)}, "
                  f"AVPPATH2: {len(scan.path_list)}, "
                  f"VIOBJECT: {len(scan.virtual_objects)}")
+
+    @staticmethod
+    def _parse_particle_generator(payload: bytes) -> ParticleGenerator | None:
+        """One PARGENER payload: PARGENDA (required) + optional
+        INDSOUND and ALTLOCAT children."""
+        children = parse_chunks(payload, quiet=True)
+        if children is None:
+            return None
+        data = None
+        sound = None
+        altloc = None
+        for cid, cdata in children:
+            if cid == Chunk.PARGENDA:
+                data = parse_pargendata(cdata)
+            elif cid == Chunk.INDSOUND:
+                sound = parse_indsound(cdata)
+            elif cid == Chunk.ALTLOCAT:
+                altloc = parse_altlocat(cdata)
+        if data is None:
+            return None
+        return ParticleGenerator(data=data, sound=sound, altloc=altloc)
 
     @staticmethod
     def _parse_virtual_object(payload: bytes) -> VirtualObject | None:

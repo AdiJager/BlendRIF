@@ -6,6 +6,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.6] - 2026-12-28
+
+### Added
+
+- **Import Particle Generators option.** Particle emitters now have
+  a dedicated toggle (off by default; the Debug preset turns it on)
+  instead of following Import AVPGENER.
+
+## [1.7.5] - 2026-12-28
+
+### Added
+
+- **Particle generators.** `PARGENER`/`PARGENDA` emitters are now
+  imported as empties in the Generators collection with their pacing
+  fields and spawn weights, plus `INDSOUND` sound properties when
+  present (gated by Import AVPGENER, like other generator empties).
+
 ## [1.7.4] - 2026-12-28
 
 ### Added

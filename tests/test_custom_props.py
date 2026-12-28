@@ -234,5 +234,62 @@ class TestShapeHeaderAndFragSound(_ColCase):
         self.assertEqual(frag_sound_props(None), {})
 
 
+class TestParticleGenerators(_ColCase):
+    def test_parse_pargendata_and_indsound(self):
+        from avp_rif_importer.parsers.markers import (
+            parse_indsound, parse_pargendata,
+        )
+
+        payload = struct.pack("<iiHHHH", 2, 1, 100, 50, 7, 3) \
+            + struct.pack("<ii", 0, 0) \
+            + struct.pack("<ii", 11, 22) + struct.pack("<ii", 0, 0) \
+            + struct.pack("<iii", 1000, 0, 2000) \
+            + struct.pack("<ffff", 0.0, 0.0, 0.0, 1.0) \
+            + b"sparks\x00\x00"
+        d = parse_pargendata(payload)
+        self.assertIsNotNone(d)
+        self.assertEqual((d.type, d.flags, d.time, d.probability,
+                          d.speed, d.quantity), (2, 1, 100, 50, 7, 3))
+        self.assertEqual(d.id, (11, 22))
+        self.assertEqual(d.location, (1000, 0, 2000))
+        self.assertEqual(d.name, "sparks")
+        self.assertIsNone(parse_pargendata(b"\x00" * 20))
+
+        snd_payload = struct.pack("<i", 4) + b"boom.wav\x00\x00\x00\x00" \
+            + struct.pack("<iiiii", 100, 2000, 127, 3, 1) \
+            + struct.pack("<i", 2) + struct.pack("<ii", 8, 9)
+        s = parse_indsound(snd_payload)
+        self.assertIsNotNone(s)
+        self.assertEqual((s.index, s.wav_name, s.inner_range, s.pitch),
+                         (4, "boom.wav", 100, 3))
+        self.assertEqual(s.extra_data, (8, 9))
+
+    def test_create_particle_generator_empties(self):
+        from types import SimpleNamespace
+
+        from avp_rif_importer.empties import create_particle_generator_empties
+        from avp_rif_importer.parsers.markers import (
+            IndexedSound, ParticleGeneratorData,
+        )
+
+        data = ParticleGeneratorData(
+            type=1, flags=2, time=10, probability=20, speed=30,
+            quantity=4, id=(5, 6), parent_id=(0, 0),
+            location=(1000, 0, 0), orientation=(0.0, 0.0, 0.0, 1.0),
+            name="sparks")
+        sound = IndexedSound(index=2, wav_name="boom.wav", inner_range=100,
+                             outer_range=2000, max_volume=127, pitch=3,
+                             flags=1, extra_data=(8,))
+        pg = SimpleNamespace(data=data, sound=sound, altloc=None)
+        n = create_particle_generator_empties([pg], "t", 0.001, self.col)
+        self.assertEqual(n, 1)
+        obj = self.only()
+        self.assertEqual(obj["avp_type"], "particle_generator")
+        self.assertEqual(obj["avp_pargen_quantity"], 4)
+        self.assertEqual(obj["avp_ind_sound_wav"], "boom.wav")
+        self.assertEqual(obj["avp_ind_sound_flags"], 1)
+        self.assertAlmostEqual(obj.location.x, 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

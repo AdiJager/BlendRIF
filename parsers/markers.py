@@ -349,6 +349,92 @@ def parse_avpgenex_altlocat(data: bytes) -> AltLocat | None:
     return None
 
 
+@dataclass
+class ParticleGeneratorData:
+    """PARGENDA payload (AVPCHUNK.CPP:827-844): type/flags i32,
+    time/probability/speed/quantity u16 x4, spares, id/parent_id
+    ObjectIDs, location 3xi32, orientation quat 4xf32, name string."""
+    type: int
+    flags: int
+    time: int
+    probability: int
+    speed: int
+    quantity: int
+    id: tuple[int, int]
+    parent_id: tuple[int, int]
+    location: tuple[int, int, int]
+    orientation: tuple[float, float, float, float]
+    name: str
+
+
+def parse_pargendata(data: bytes) -> ParticleGeneratorData | None:
+    """Parse a PARGENDA payload; None when truncated."""
+    if len(data) < 68:
+        return None
+    try:
+        type_, flags = struct.unpack_from("<ii", data, 0)
+        time_, prob, speed, quantity = struct.unpack_from("<HHHH", data, 8)
+        oid = struct.unpack_from("<ii", data, 24)
+        pid = struct.unpack_from("<ii", data, 32)
+        loc = struct.unpack_from("<iii", data, 40)
+        quat = struct.unpack_from("<ffff", data, 52)
+        name, _ = _pargendata_name(data, 68)
+    except (struct.error, IndexError) as e:
+        log.warning(f"parse_pargendata: {type(e).__name__}: {e}")
+        return None
+    return ParticleGeneratorData(
+        type=type_, flags=flags, time=time_, probability=prob,
+        speed=speed, quantity=quantity, id=oid, parent_id=pid,
+        location=loc, orientation=quat, name=name)
+
+
+def _pargendata_name(data: bytes, offset: int) -> tuple[str, int]:
+    end = data.find(b"\x00", offset)
+    if end < 0:
+        return data[offset:].decode("ascii", errors="replace"), len(data)
+    return data[offset:end].decode("ascii", errors="replace"), end + 1
+
+
+@dataclass
+class IndexedSound:
+    """INDSOUND payload (SNDCHUNK.CPP:260-271): index, wav name,
+    ranges/volume/pitch/flags, extra ints."""
+    index: int
+    wav_name: str
+    inner_range: int
+    outer_range: int
+    max_volume: int
+    pitch: int
+    flags: int
+    extra_data: tuple[int, ...] = ()
+
+
+def parse_indsound(data: bytes) -> IndexedSound | None:
+    """Parse an INDSOUND payload; None when malformed."""
+    if len(data) < 4:
+        return None
+    try:
+        (index,) = struct.unpack_from("<i", data, 0)
+        wav, off = _pargendata_name(data, 4)
+        off = (off + 3) & ~3
+        vals = struct.unpack_from("<iiiii", data, off)
+        off += 20
+        extra: tuple[int, ...] = ()
+        if len(data) >= off + 4:
+            (n_extra,) = struct.unpack_from("<i", data, off)
+            if n_extra < 0 or n_extra > 4096:
+                return None
+            if len(data) >= off + 4 + 4 * n_extra:
+                extra = struct.unpack_from(f"<{n_extra}i", data, off + 4)
+        return IndexedSound(index=index, wav_name=wav,
+                            inner_range=vals[0], outer_range=vals[1],
+                            max_volume=vals[2], pitch=vals[3],
+                            flags=vals[4], extra_data=extra)
+    except (struct.error, IndexError) as e:
+        log.warning(f"parse_indsound: {type(e).__name__}: {e}")
+        return None
+
+
 def parse_soundob2(data: bytes) -> SoundOb2 | None:
     """Parse a SOUNDOB2 payload into a SoundOb2, or None if malformed."""
     if len(data) < SOUNDOB2_MIN_SIZE:

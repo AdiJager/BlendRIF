@@ -126,6 +126,10 @@ def print_summary(op, scan, state, counters, ctx):
                  f"in {len(scan.waypoint_groups)} module(s)"
                  + (f"  [{n_ground} ground volume(s) skipped]"
                     if n_ground else ""))
+    if counters.pargen or counters.pargen_skipped:
+        log.info(f"  Particle generators:  {counters.pargen}"
+                 + (f"  [{counters.pargen_skipped} skipped]"
+                    if counters.pargen_skipped else ""))
     log.info(f"  Markers:              dum={counters.dum}, ph={counters.ph}, "
              f"gen={counters.gen}, snd={counters.snd}, "
              f"ps={counters.ps}, cam={counters.cam}, "

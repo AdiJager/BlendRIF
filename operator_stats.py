@@ -55,6 +55,8 @@ class ImportCounters:
     obj_skipped: int = 0        # objectives skipped (option off)
     altloc: int = 0             # ALTLOCAT empties created (Stage 3b)
     altloc_skipped: int = 0     # ALTLOCAT locations skipped (option off)
+    pargen: int = 0             # particle-generator empties (Stage 3b)
+    pargen_skipped: int = 0     # particle generators skipped (avpgener off)
     lights: int = 0             # LIGHTSET lights
     anims: int = 0              # OBJTRAK2 level-track animations
     smooth: int = 0             # meshes smoothed by Auto Smooth
