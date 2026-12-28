@@ -48,11 +48,17 @@ from .strategies import (
     BinSwitch, LinkSwitch, MultiSwitch, AreaSwitch, SwitchDoor,
     DeathVolume, SwitchTarget, VirtualObjectProps,
     TextMessage, MissionObjective, MissionMessageTarget, RequestTarget,
-    SelfDestruct,
+    SelfDestruct, SimpleObject, LightingStrategyData, TrackStrategyData,
+    TrackPointEffect, TrackRequestTarget, FanStrategy, PlatLiftStrategy,
+    DoorStrategy,
     parse_binswitch, parse_linkswitch, parse_multiswitch,
     parse_areaswitch, parse_switchdoor, parse_deathvolume,
     parse_textmessage, parse_missionobjective, parse_selfdestruct,
     parse_strategy_switch, parse_vobjprop,
+    parse_simpleobject, parse_lightingstrategy, parse_trackstrategy,
+    parse_trackdestruct, parse_fanstrategy, parse_platlift,
+    parse_doorstrategy,
+    parse_strategy_placed,
 )
 
 __all__ = [
@@ -95,4 +101,11 @@ __all__ = [
     "parse_areaswitch", "parse_switchdoor", "parse_deathvolume",
     "parse_textmessage", "parse_missionobjective", "parse_selfdestruct",
     "parse_strategy_switch", "parse_vobjprop",
+    "SimpleObject", "LightingStrategyData", "TrackStrategyData",
+    "TrackPointEffect", "TrackRequestTarget", "FanStrategy",
+    "PlatLiftStrategy", "DoorStrategy",
+    "parse_simpleobject", "parse_lightingstrategy", "parse_trackstrategy",
+    "parse_trackdestruct", "parse_fanstrategy", "parse_platlift",
+    "parse_doorstrategy",
+    "parse_strategy_placed",
 ]

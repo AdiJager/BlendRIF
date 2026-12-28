@@ -174,6 +174,96 @@ class TestObjectives(unittest.TestCase):
         self.assertIsNone(parse_selfdestruct(b"\x00" * 12))
 
 
+class TestPlacedStrategies(unittest.TestCase):
+    def test_simpleobject_fields(self):
+        from avp_rif_importer.parsers.strategies import (
+            SimpleObject, parse_simpleobject, parse_strategy_placed,
+        )
+
+        payload = _payload(62, [2, 3, 50, -2147483646, 1, 7, 111, 222])
+        so = parse_simpleobject(payload)
+        self.assertIsInstance(so, SimpleObject)
+        self.assertEqual((so.iot_type, so.extra_data, so.mass), (2, 3, 50))
+        self.assertEqual(so.integrity, -2147483646)
+        self.assertEqual(so.target_id, (111, 222))
+        self.assertIsInstance(parse_strategy_placed(payload), SimpleObject)
+
+    def test_lighting_and_fan_and_platlift(self):
+        from avp_rif_importer.parsers.strategies import (
+            FanStrategy, LightingStrategyData, PlatLiftStrategy,
+            parse_fanstrategy, parse_lightingstrategy, parse_platlift,
+        )
+
+        lit = parse_lightingstrategy(_payload(64, [1, 2, 3, 4, 5, 6, 0, 0, 0]))
+        self.assertIsInstance(lit, LightingStrategyData)
+        self.assertEqual(lit.light_type, 1)
+        self.assertEqual(lit.post_fade_down_delay, 6)
+        fan = parse_fanstrategy(_payload(75, [655360, 327680, 100, 0]))
+        self.assertIsInstance(fan, FanStrategy)
+        self.assertEqual(fan.wind_strength, 100)
+        pl = parse_platlift(_payload(54, [3, 0, 0, 0, 0, 0]))
+        self.assertIsInstance(pl, PlatLiftStrategy)
+        self.assertEqual(pl.flags, 3)
+
+    def test_track_effects(self):
+        from avp_rif_importer.parsers.strategies import (
+            TrackStrategyData, parse_trackstrategy,
+        )
+
+        # num_effects=1: point 2, pad, 1 target(id 9,8 req1 flags4), pads
+        ints = [1, 2, 0, 1, 9, 8, 1, 4, 0, 0]
+        tr = parse_trackstrategy(_payload(72, ints))
+        self.assertIsInstance(tr, TrackStrategyData)
+        self.assertEqual(len(tr.point_effects), 1)
+        self.assertEqual(tr.point_effects[0].point_no, 2)
+        self.assertEqual(tr.point_effects[0].targets[0].target_id, (9, 8))
+        self.assertEqual(tr.point_effects[0].targets[0].flags, 4)
+
+    def test_trackdestruct_extra_fields(self):
+        from avp_rif_importer.parsers.strategies import parse_trackdestruct
+
+        # 0 effects, pads, integrity=77, target_request=1, targetID (5,6)
+        ints = [0, 0, 0, 77, 1, 5, 6]
+        td = parse_trackdestruct(_payload(80, ints))
+        self.assertIsNotNone(td)
+        self.assertEqual(td.point_effects, [])
+        self.assertEqual(td.integrity, 77)
+        self.assertEqual(td.target_id, (5, 6))
+
+    def test_door_fields_and_props(self):
+        from avp_rif_importer.empties import placed_strategy_props
+        from avp_rif_importer.parsers.strategies import (
+            DoorStrategy, parse_doorstrategy, parse_strategy_placed,
+        )
+
+        # DoorFlags=12 (Open|Lift), packed times: open=50 (5.0 s), close=5
+        payload = _payload(50, [12, 1330])
+        door = parse_doorstrategy(payload)
+        self.assertIsInstance(door, DoorStrategy)
+        self.assertEqual(door.door_flags, 12)
+        self.assertEqual(door.time_to_open, 50)
+        self.assertEqual(door.time_to_close, 5)
+        self.assertIsInstance(parse_strategy_placed(payload), DoorStrategy)
+        props = placed_strategy_props(door, 50)
+        self.assertEqual(props["avp_strat_name"], "door")
+        self.assertEqual(props["avp_door_flags"], 12)
+        self.assertEqual(props["avp_door_time_open"], 50)
+        self.assertIsNone(parse_doorstrategy(b"\x00" * 12))
+
+    def test_placed_props_builder(self):
+        from avp_rif_importer.empties import placed_strategy_props
+        from avp_rif_importer.parsers.strategies import parse_simpleobject
+
+        so = parse_simpleobject(
+            _payload(62, [2, 3, 50, -2147483646, 1, 7, 111, 222]))
+        props = placed_strategy_props(so, 62)
+        self.assertEqual(props["avp_strat_type"], 62)
+        self.assertEqual(props["avp_strat_name"], "new_simple_object")
+        self.assertEqual(props["avp_pickup_subtype"], 3)
+        self.assertEqual(props["avp_integrity"], 2)  # & 0xff masked like game
+        self.assertEqual(props["avp_strat_target_id"], (111, 222))
+
+
 class TestDispatch(unittest.TestCase):
     def test_unknown_strategy_none(self):
         payload = _payload(62, [0] * 10)

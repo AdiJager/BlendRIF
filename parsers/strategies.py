@@ -39,6 +39,12 @@ STRAT_MISSION_OBJECTIVE = 70
 STRAT_MESSAGE = 73
 STRAT_DEATH_VOLUME = 77
 STRAT_SELF_DESTRUCT = 78
+STRAT_PLAT_LIFT = 54
+STRAT_NEW_SIMPLE_OBJECT = 62
+STRAT_LIGHTING = 64
+STRAT_TRACK = 72
+STRAT_FAN = 75
+STRAT_TRACK_DESTRUCT = 80
 
 MULTI_SWITCH_UPDATED_FLAG = 0x80000000
 
@@ -331,6 +337,128 @@ def parse_selfdestruct(data: bytes) -> SelfDestruct | None:
     return SelfDestruct(timer=vals[0])
 
 
+def parse_simpleobject(data: bytes) -> SimpleObject | None:
+    """Parse a StratNewSimpleObject (62) payload (52 B)."""
+    vals = _ints(data, 20, 8)
+    if vals is None:
+        return None
+    tid = _ints(data, 44, 2)
+    if tid is None:
+        return None
+    return SimpleObject(iot_type=vals[0], extra_data=vals[1], mass=vals[2],
+                        integrity=vals[3], flags=vals[4],
+                        target_request=vals[5], target_id=(tid[0], tid[1]))
+
+
+def parse_lightingstrategy(data: bytes) -> LightingStrategyData | None:
+    """Parse a StratLighting (64) payload (56 B)."""
+    vals = _ints(data, 20, 6)
+    if vals is None:
+        return None
+    return LightingStrategyData(*vals)
+
+
+def _parse_track_effects(data: bytes, off: int):
+    """Track point effects from offset; returns (effects, next_off) | None pair."""
+    vals = _ints(data, off, 1)
+    if vals is None:
+        return None, off
+    (num_effects,) = vals
+    if num_effects < 0 or num_effects > MAX_TARGETS:
+        return None, off
+    off += 4
+    effects: list[TrackPointEffect] = []
+    for _ in range(num_effects):
+        head = _ints(data, off, 3)
+        if head is None:
+            return None, off
+        point_no, _pad, num_targets = head
+        if num_targets < 0 or num_targets > MAX_TARGETS:
+            return None, off
+        off += 12
+        targets: list[TrackRequestTarget] = []
+        for _j in range(num_targets):
+            tv = _ints(data, off, 4)
+            if tv is None:
+                return None, off
+            targets.append(TrackRequestTarget(
+                target_id=(tv[0], tv[1]), request=tv[2], flags=tv[3]))
+            off += 16
+        effects.append(TrackPointEffect(point_no=point_no, targets=targets))
+    return effects, off
+
+
+def parse_trackstrategy(data: bytes) -> TrackStrategyData | None:
+    """Parse a StratTrack (72) payload."""
+    effects, off = _parse_track_effects(data, 20)
+    if effects is None:
+        return None
+    return TrackStrategyData(point_effects=effects)
+
+
+def parse_trackdestruct(data: bytes) -> TrackStrategyData | None:
+    """Parse a StratTrackDestruct (80) payload: track effects then
+    integrity, target_request, targetID (STRACHNK.CPP:1659-1671)."""
+    effects, off = _parse_track_effects(data, 20)
+    if effects is None:
+        return None
+    off += 8  # track pad1/pad2
+    vals = _ints(data, off, 2)
+    tid = _ints(data, off + 8, 2)
+    if vals is None or tid is None:
+        return None
+    return TrackStrategyData(point_effects=effects, integrity=vals[0],
+                             target_request=vals[1],
+                             target_id=(tid[0], tid[1]))
+
+
+def parse_fanstrategy(data: bytes) -> FanStrategy | None:
+    """Parse a StratFan (75) payload (36 B)."""
+    vals = _ints(data, 20, 3)
+    if vals is None:
+        return None
+    return FanStrategy(speed_up_time=vals[0], slow_down_time=vals[1],
+                       wind_strength=vals[2])
+
+
+def parse_platlift(data: bytes) -> PlatLiftStrategy | None:
+    """Parse a StratPlatLift (54) payload: flags@20 (44 B total)."""
+    vals = _ints(data, 20, 1)
+    if vals is None:
+        return None
+    return PlatLiftStrategy(flags=vals[0])
+
+
+def parse_doorstrategy(data: bytes) -> DoorStrategy | None:
+    """Parse a StratDoor (50) payload (28 B)."""
+    vals = _ints(data, 20, 1)
+    if vals is None or len(data) < 28:
+        return None
+    return DoorStrategy(door_flags=vals[0], time_to_open=data[24],
+                        time_to_close=data[25])
+
+
+_PLACED_STRATEGY_PARSERS = {
+    50: parse_doorstrategy,
+    STRAT_PLAT_LIFT: parse_platlift,
+    STRAT_NEW_SIMPLE_OBJECT: parse_simpleobject,
+    STRAT_LIGHTING: parse_lightingstrategy,
+    STRAT_TRACK: parse_trackstrategy,
+    STRAT_FAN: parse_fanstrategy,
+    STRAT_TRACK_DESTRUCT: parse_trackdestruct,
+}
+
+
+def parse_strategy_placed(data: bytes):
+    """Dispatching parser for placed-object strategies with props
+    support (54/62/64/72/75/80); None for other strategies."""
+    strategy, _iot = parse_avpstrat(data)
+    parser = _PLACED_STRATEGY_PARSERS.get(strategy)
+    if parser is None:
+        return None
+    return parser(data)
+
+
 _SWITCH_PARSERS = {
     STRAT_BIN_SWITCH: parse_binswitch,
     STRAT_LINK_SWITCH: parse_linkswitch,
@@ -390,6 +518,83 @@ class MissionObjective:
 class SelfDestruct:
     """StratSelfDestruct (78): timer seconds (40 B payload)."""
     timer: int
+
+
+@dataclass
+class SimpleObject:
+    """StratNewSimpleObject (62) fields after the AvpStrat header.
+
+    Payload offsets: Type (IOT) @20, ExtraData @24, mass @28,
+    integrity @32 (low byte valid unless SparesDontContainJunk flag
+    0x80000000 is set - game masks &0xff when reading integrity),
+    flags @36, target_request @40, targetID @44 (8 B).
+    """
+    iot_type: int
+    extra_data: int
+    mass: int
+    integrity: int
+    flags: int
+    target_request: int
+    target_id: tuple[int, int]
+
+
+@dataclass
+class LightingStrategyData:
+    """StratLighting (64): LightFXData six u32 fields @20..43."""
+    light_type: int
+    init_state: int
+    fade_up_speed: int
+    fade_down_speed: int
+    post_fade_up_delay: int
+    post_fade_down_delay: int
+
+
+@dataclass
+class TrackRequestTarget:
+    """TrackRequestTarget record (16 B): ObjectID + request + flags."""
+    target_id: tuple[int, int]
+    request: int
+    flags: int
+
+
+@dataclass
+class TrackPointEffect:
+    """One track point effect: point_no, pad, targets."""
+    point_no: int
+    targets: list[TrackRequestTarget] = field(default_factory=list)
+
+
+@dataclass
+class TrackStrategyData:
+    """StratTrack (72) / StratTrackDestruct (80) point effects."""
+    point_effects: list[TrackPointEffect] = field(default_factory=list)
+    integrity: int | None = None
+    target_request: int | None = None
+    target_id: tuple[int, int] | None = None
+
+
+@dataclass
+class FanStrategy:
+    """StratFan (75): speed_up_time, slow_down_time, wind strength."""
+    speed_up_time: int
+    slow_down_time: int
+    wind_strength: int
+
+
+@dataclass
+class PlatLiftStrategy:
+    """StratPlatLift (54): flags only (rest spares)."""
+    flags: int
+
+
+@dataclass
+class DoorStrategy:
+    """StratDoor (50): DoorFlags i32 @20, TimeToOpen u8 @24,
+    TimeToClose u8 @25, spare i16 @26 (28 B payload).
+    Times are in tenths of a second (STRACHNK.CPP:806-817)."""
+    door_flags: int
+    time_to_open: int
+    time_to_close: int
 
 
 @dataclass

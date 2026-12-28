@@ -51,6 +51,14 @@ from .props import (
     AVP_PROP_SWITCH_ASSOC_DOOR, AVP_PROP_TRIGGER_MIN, AVP_PROP_TRIGGER_MAX,
     AVP_PROP_VOLUME_MIN, AVP_PROP_VOLUME_MAX, AVP_PROP_DAMAGE,
     AVP_PROP_ALTLOC_GROUP, AVP_PROP_ALTLOC_INDEX, AVP_PROP_INDEX,
+    AVP_PROP_STRAT_TYPE, AVP_PROP_STRAT_NAME, AVP_PROP_PICKUP_SUBTYPE,
+    AVP_PROP_MASS, AVP_PROP_INTEGRITY, AVP_PROP_STRAT_FLAGS,
+    AVP_PROP_STRAT_TARGET_REQ, AVP_PROP_STRAT_TARGET_ID,
+    AVP_PROP_LIGHTFX_TYPE, AVP_PROP_LIGHTFX_INIT, AVP_PROP_LIGHTFX_FADE_UP,
+    AVP_PROP_LIGHTFX_FADE_DOWN, AVP_PROP_LIGHTFX_POST_UP,
+    AVP_PROP_LIGHTFX_POST_DOWN, AVP_PROP_TRACK_POINTS, AVP_PROP_TRACK_TARGETS,
+    AVP_PROP_FAN_SPEED_UP, AVP_PROP_FAN_SLOW_DOWN, AVP_PROP_FAN_WIND,
+    AVP_PROP_DOOR_FLAGS, AVP_PROP_DOOR_TIME_OPEN, AVP_PROP_DOOR_TIME_CLOSE,
     AVP_PROP_MESSAGE_STRING, AVP_PROP_MISSION_DESC, AVP_PROP_MISSION_COMPLETE,
     AVP_PROP_MISSION_NUMBER, AVP_PROP_MISSION_EFFECT,
     AVP_PROP_MISSION_TARGETS, AVP_PROP_MISSION_REQUESTS,
@@ -63,8 +71,10 @@ from .props import (
     AVP_TYPE_ALT_LOCATION,
 )
 from .parsers.strategies import (
-    AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MissionObjective,
-    MultiSwitch, SelfDestruct, SwitchDoor, TextMessage,
+    AreaSwitch, BinSwitch, DeathVolume, DoorStrategy, FanStrategy,
+    LightingStrategyData,
+    LinkSwitch, MissionObjective, MultiSwitch, PlatLiftStrategy,
+    SelfDestruct, SimpleObject, SwitchDoor, TextMessage, TrackStrategyData,
 )
 from .parsers.markers import (
     parse_dumobjdt, parse_dumobjtx, parse_plachidt,
@@ -534,6 +544,67 @@ def plobjlit_props(parsed) -> dict:
         AVP_PROP_FLAGS: parsed.flags,
         AVP_PROP_PLOBJLIT_EXTRA: tuple(parsed.extra_data),
     }
+
+
+_PLACED_STRAT_NAMES = (
+    (SimpleObject, "new_simple_object"),
+    (LightingStrategyData, "lighting"),
+    (FanStrategy, "fan"),
+    (PlatLiftStrategy, "platlift"),
+)
+
+
+def placed_strategy_props(parsed, strategy_id: int) -> dict:
+    """Custom-property dict for one parsed placed-object strategy."""
+    props = {AVP_PROP_STRAT_TYPE: strategy_id}
+    kind = None
+    for cls, name in _PLACED_STRAT_NAMES:
+        if isinstance(parsed, cls):
+            kind = name
+            break
+    if isinstance(parsed, TrackStrategyData):
+        kind = "track_destruct" if parsed.integrity is not None else "track"
+        props[AVP_PROP_TRACK_POINTS] = tuple(
+            e.point_no for e in parsed.point_effects)
+        flat: list[int] = []
+        for e in parsed.point_effects:
+            for t in e.targets:
+                flat.extend((t.target_id[0], t.target_id[1],
+                             t.request, t.flags))
+        props[AVP_PROP_TRACK_TARGETS] = tuple(flat)
+        if parsed.integrity is not None:
+            props[AVP_PROP_INTEGRITY] = parsed.integrity
+            props[AVP_PROP_STRAT_TARGET_REQ] = parsed.target_request
+            props[AVP_PROP_STRAT_TARGET_ID] = parsed.target_id
+    elif kind == "new_simple_object":
+        props[AVP_PROP_PICKUP_SUBTYPE] = parsed.extra_data
+        props[AVP_PROP_MASS] = parsed.mass
+        # game masks integrity to a byte when reading SimpleStrategy
+        props[AVP_PROP_INTEGRITY] = parsed.integrity & 0xFF
+        props[AVP_PROP_STRAT_FLAGS] = parsed.flags
+        props[AVP_PROP_STRAT_TARGET_REQ] = parsed.target_request
+        props[AVP_PROP_STRAT_TARGET_ID] = parsed.target_id
+    elif kind == "lighting":
+        props[AVP_PROP_LIGHTFX_TYPE] = parsed.light_type
+        props[AVP_PROP_LIGHTFX_INIT] = parsed.init_state
+        props[AVP_PROP_LIGHTFX_FADE_UP] = parsed.fade_up_speed
+        props[AVP_PROP_LIGHTFX_FADE_DOWN] = parsed.fade_down_speed
+        props[AVP_PROP_LIGHTFX_POST_UP] = parsed.post_fade_up_delay
+        props[AVP_PROP_LIGHTFX_POST_DOWN] = parsed.post_fade_down_delay
+    elif kind == "fan":
+        props[AVP_PROP_FAN_SPEED_UP] = parsed.speed_up_time
+        props[AVP_PROP_FAN_SLOW_DOWN] = parsed.slow_down_time
+        props[AVP_PROP_FAN_WIND] = parsed.wind_strength
+    elif kind == "platlift":
+        props[AVP_PROP_STRAT_FLAGS] = parsed.flags
+    elif isinstance(parsed, DoorStrategy):
+        kind = "door"
+        props[AVP_PROP_DOOR_FLAGS] = parsed.door_flags
+        props[AVP_PROP_DOOR_TIME_OPEN] = parsed.time_to_open
+        props[AVP_PROP_DOOR_TIME_CLOSE] = parsed.time_to_close
+    if kind:
+        props[AVP_PROP_STRAT_NAME] = kind
+    return props
 
 
 def create_volume_box(name, vmin, vmax, scale, collection, props) -> object:

@@ -63,7 +63,9 @@ from .parsers.fragments import (
     parse_fragtype, parse_shpfrags,
     build_name_registry, resolve_frag_types, build_frag_type_parents,
 )
-from .parsers.strategies import parse_strategy_switch, parse_vobjprop
+from .parsers.strategies import (
+    parse_strategy_placed, parse_strategy_switch, parse_vobjprop,
+)
 from .parsers.char_anim import (
     parse_objchier_tree, CharBone, ObjAllSequences,
 )
@@ -166,6 +168,8 @@ class ScanResult:
     pickup_types: dict = field(default_factory=dict)    # int -> int
     # Placement index -> parsed switch/death-volume strategy (T1 parsers).
     switch_info: dict = field(default_factory=dict)     # int -> strategy dataclass
+    strategy_info: dict = field(default_factory=dict)   # int -> placed strategy dataclass
+    strategy_ids: dict = field(default_factory=dict)    # placement -> AVPSTRAT id
     # Placement index -> designer note text (OBJNOTES) / module flags.
     notes: dict = field(default_factory=dict)           # int -> str
     modflags: dict = field(default_factory=dict)        # int -> int
@@ -364,9 +368,15 @@ class RifScanner:
                     and og.avpstrat_type in PICKUP_IOT_TYPES):
                 scan.pickup_types[len(scan.all_obj_headers) - 1] = og.avpstrat_type
             if og.avpstrat is not None:
+                _pi = len(scan.all_obj_headers) - 1
+                if og.avpstrat_strategy is not None:
+                    scan.strategy_ids[_pi] = og.avpstrat_strategy
                 parsed_switch = parse_strategy_switch(og.avpstrat)
                 if parsed_switch is not None:
-                    scan.switch_info[len(scan.all_obj_headers) - 1] = parsed_switch
+                    scan.switch_info[_pi] = parsed_switch
+                parsed_placed = parse_strategy_placed(og.avpstrat)
+                if parsed_placed is not None:
+                    scan.strategy_info[_pi] = parsed_placed
             if og.notes:
                 scan.notes[len(scan.all_obj_headers) - 1] = og.notes
             if og.modflags is not None:

@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-28
+
+### Added
+
+- **Door strategy properties.** `StratDoor` data (door flags, open/
+  close times) is imported as `avp_door_*` properties on door objects
+  in the Doors and Modules collections.
+
+## [1.7.1] - 2026-12-28
+
+### Added
+
+- **Placed-object strategy properties.** Remaining `AVPSTRAT`
+  strategies on placed objects (simple objects incl. pickup
+  subtype/mass/integrity/target, lighting, track and track-destruct
+  point effects, fan speeds, platform-lift flags) are imported as
+  `avp_strat_*` properties; every placed object with a strategy also
+  gets `avp_strat_type`.
+
 ## [1.7.0] - 2026-12-27
 
 ### Added

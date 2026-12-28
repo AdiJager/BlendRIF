@@ -51,7 +51,7 @@ from mathutils import Matrix, Quaternion, Vector
 from dataclasses import dataclass
 
 from .config import OBJECT_FLAG_MODULE_OBJECT, PICKUP_IOT_TYPES
-from .empties import plobjlit_props, switch_props
+from .empties import placed_strategy_props, plobjlit_props, switch_props
 from .parsers.fragments import registered_shape_name
 from .parsers.strategies import (
     AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MultiSwitch, SwitchDoor,
@@ -67,7 +67,7 @@ from .props import (
     AVP_PROP_FRAG_PARENT, AVP_PROP_FRAG_TYPE, AVP_PROP_INDEX,
     AVP_PROP_MOD_FLAGS, AVP_PROP_NOTES, AVP_PROP_OBJ_FLAGS,
     AVP_PROP_PICKUP_TYPE, AVP_PROP_RESOURCE_NAME,
-    AVP_PROP_SHAPE_ID,
+    AVP_PROP_SHAPE_ID, AVP_PROP_STRAT_TYPE,
     AVP_TYPE_FRAGMENT, AVP_TYPE_MORPH, AVP_TYPE_NAMED_RESOURCE,
 )
 from .shape_processor import process_shape
@@ -304,6 +304,14 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                         if i in scan.plobjlit_info:
                             for k, v in plobjlit_props(
                                     scan.plobjlit_info[i]).items():
+                                _set_prop(obj, k, v)
+                        if i in scan.strategy_ids:
+                            _set_prop(obj, AVP_PROP_STRAT_TYPE,
+                                      scan.strategy_ids[i])
+                        if i in scan.strategy_info:
+                            for k, v in placed_strategy_props(
+                                    scan.strategy_info[i],
+                                    scan.strategy_ids.get(i, -1)).items():
                                 _set_prop(obj, k, v)
                         if shp_idx < len(scan.shape_centres) \
                                 and scan.shape_centres[shp_idx] is not None:
