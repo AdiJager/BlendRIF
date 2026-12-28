@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-12-27
+
+### Added
+
+- **Fragment subshape names.** `SHPFNAME` names of inline fragment
+  sub-shapes are imported as `avp_frag_name` properties.
+
 ## [1.7.2] - 2026-12-28
 
 ### Added

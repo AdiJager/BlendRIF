@@ -64,7 +64,8 @@ from .props import (
     AVP_PROP_ACOUSTIC_ENV, AVP_PROP_ACOUSTIC_REVERB, AVP_PROP_AIMOD_MASTER,
     AVP_PROP_AIMOD_SLAVE, AVP_PROP_ALTLOCATIONS, AVP_PROP_ALTLOC_GROUP,
     AVP_PROP_ALTLOC_QUATS, AVP_PROP_CENTRE, AVP_PROP_CENTRE_RADIUS,
-    AVP_PROP_FRAG_PARENT, AVP_PROP_FRAG_TYPE, AVP_PROP_INDEX,
+    AVP_PROP_FRAG_NAME, AVP_PROP_FRAG_PARENT, AVP_PROP_FRAG_TYPE,
+    AVP_PROP_INDEX,
     AVP_PROP_MOD_FLAGS, AVP_PROP_NOTES, AVP_PROP_OBJ_FLAGS,
     AVP_PROP_PICKUP_TYPE, AVP_PROP_RESOURCE_NAME,
     AVP_PROP_SHAPE_ID, AVP_PROP_STRAT_TYPE,
@@ -546,6 +547,8 @@ def run_stage_fragments(scan, ctx, counters, frag_collection):
                 _set_prop(obj, AVP_PROP_TYPE, AVP_TYPE_FRAGMENT)
                 _set_prop(obj, AVP_PROP_FRAG_PARENT, stem)
                 _set_prop(obj, AVP_PROP_FRAG_INDEX, sub_index)
+                if sub.shape.shape_name:
+                    _set_prop(obj, AVP_PROP_FRAG_NAME, sub.shape.shape_name)
                 _set_prop(obj, AVP_PROP_FRAG_COUNT, sub.num_fragments)
                 lx, ly, lz = sub.frag_loc
                 ax, ay, az = apply_axis(lx, ly, lz)

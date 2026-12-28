@@ -74,6 +74,7 @@ AVP_PROP_WP_LINK_FLAGS     = "avp_wp_link_flags"
 
 # --- Fragment props (SHPFRAGS / FRAGTYPE) -------------------------------
 AVP_PROP_FRAG_TYPE       = "avp_frag_type"
+AVP_PROP_FRAG_NAME       = "avp_frag_name"
 AVP_PROP_FRAG_COUNT      = "avp_frag_count"
 AVP_PROP_FRAG_LOC        = "avp_frag_loc"
 AVP_PROP_FRAG_PARENT     = "avp_frag_parent"

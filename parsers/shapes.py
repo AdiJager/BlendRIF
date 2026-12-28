@@ -223,6 +223,7 @@ def parse_subshphead(data: bytes) -> SubShapeHead | None:
 def _subshape_group(data: bytes) -> ShapeGroup:
     """Collect the geometry chunks of one SUBSHAPE payload."""
     head = raw = polys = uvs = None
+    shape_name = None
     sub = parse_chunks(data, quiet=True)
     if sub is None:
         return ShapeGroup()
@@ -235,8 +236,11 @@ def _subshape_group(data: bytes) -> ShapeGroup:
             polys = cdata
         elif cid == Chunk.SHPUVCRD:
             uvs = cdata
+        elif cid == Chunk.SHPFNAME:
+            text = cdata.split(b"\x00")[0].decode("latin-1").strip()
+            shape_name = text or None
     return ShapeGroup(head=head, raw_verts=raw, polys=polys,
-                      uvcrds=uvs, ext_fl=None)
+                      uvcrds=uvs, ext_fl=None, shape_name=shape_name)
 
 
 def parse_shpmorph(data: bytes) -> list[ShapeGroup]:

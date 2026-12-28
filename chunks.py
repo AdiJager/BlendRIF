@@ -47,6 +47,7 @@ class ShapeGroup:
     ext_fl: bytes | None = None     # SHPEXTFL
     frags: bytes | None = None      # SHPFRAGS
     centr: bytes | None = None      # SHPCENTR
+    shape_name: str | None = None   # SHPFNAME (subshape name)
 
 
 @dataclass

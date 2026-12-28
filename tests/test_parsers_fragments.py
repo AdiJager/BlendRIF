@@ -57,9 +57,11 @@ def _fraglocn(loc) -> bytes:
                       struct.pack("<iii", *loc) + struct.pack("<iiii", 0, 0, 0, 0))
 
 
-def _subshape(num=None, loc=None) -> bytes:
+def _subshape(num=None, loc=None, fname=None) -> bytes:
     payload = make_chunk(Chunk.SUBSHPHD, b"\x00" * 44)
     payload += make_chunk(Chunk.SHPRAWVT, b"\x00" * 12)
+    if fname is not None:
+        payload += make_chunk(Chunk.SHPFNAME, cstr(fname))
     if num is not None:
         payload += _fragdata(num)
     if loc is not None:
@@ -130,6 +132,13 @@ class TestParseShpFrags(unittest.TestCase):
         # defaults when FRAGDATA/FRAGLOCN absent (chnkload.cpp:900-932)
         self.assertEqual(sf.subshapes[1].num_fragments, 1)
         self.assertEqual(sf.subshapes[1].frag_loc, (0, 0, 0))
+
+    def test_subshape_name_from_shpfname(self):
+        payload = _subshape(num=1, fname="flamer@Flamefrg")
+        sf = parse_shpfrags(payload)
+        self.assertIsNotNone(sf)
+        self.assertEqual(len(sf.subshapes), 1)
+        self.assertEqual(sf.subshapes[0].shape.shape_name, "flamer@Flamefrg")
 
     def test_sound_child(self):
         payload = _shpfrgtp("X") + _frgsound("hit.wav", inner=100)
