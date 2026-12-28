@@ -201,5 +201,38 @@ class TestAltlocObjects(_ColCase):
         self.assertAlmostEqual(first.location.z, -2.0)
 
 
+class TestShapeHeaderAndFragSound(_ColCase):
+    def test_shape_header_props(self):
+        from avp_rif_importer.parsers.shapes import ShpHead
+        from avp_rif_importer.stages_geometry import _apply_shape_header_props
+
+        mesh = bpy.data.meshes.new("t")
+        obj = bpy.data.objects.new("t", mesh)
+        try:
+            header = ShpHead(flags=0x1000, lock_user="designer",
+                             file_id_num=5, num_verts=0, num_polys=0,
+                             radius=1.0, version_no=7, num_as_obj=0,
+                             obj_names=[], tag="")
+            _apply_shape_header_props(obj, header)
+            self.assertEqual(obj["avp_shape_version"], 7)
+            self.assertEqual(obj["avp_shape_flags"], 0x1000)
+            self.assertEqual(obj["avp_shape_lock_user"], "designer")
+        finally:
+            bpy.data.objects.remove(obj, do_unlink=True)
+            bpy.data.meshes.remove(mesh)
+
+    def test_frag_sound_props(self):
+        from avp_rif_importer.empties import frag_sound_props
+        from avp_rif_importer.parsers.fragments import FragSound
+
+        props = frag_sound_props(FragSound(
+            inner_range=5000, outer_range=40000, max_volume=127,
+            pitch=3, wav_name="break.wav"))
+        self.assertEqual(props["avp_frag_sound_wav"], "break.wav")
+        self.assertEqual(props["avp_frag_sound_inner"], 5000)
+        self.assertEqual(props["avp_frag_sound_volume"], 127)
+        self.assertEqual(frag_sound_props(None), {})
+
+
 if __name__ == "__main__":
     unittest.main()

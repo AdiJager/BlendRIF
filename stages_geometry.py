@@ -51,7 +51,9 @@ from mathutils import Matrix, Quaternion, Vector
 from dataclasses import dataclass
 
 from .config import OBJECT_FLAG_MODULE_OBJECT, PICKUP_IOT_TYPES
-from .empties import placed_strategy_props, plobjlit_props, switch_props
+from .empties import (
+    frag_sound_props, placed_strategy_props, plobjlit_props, switch_props,
+)
 from .parsers.fragments import registered_shape_name
 from .parsers.strategies import (
     AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MultiSwitch, SwitchDoor,
@@ -68,7 +70,8 @@ from .props import (
     AVP_PROP_INDEX,
     AVP_PROP_MOD_FLAGS, AVP_PROP_NOTES, AVP_PROP_OBJ_FLAGS,
     AVP_PROP_PICKUP_TYPE, AVP_PROP_RESOURCE_NAME,
-    AVP_PROP_SHAPE_ID, AVP_PROP_STRAT_TYPE,
+    AVP_PROP_SHAPE_ID, AVP_PROP_SHAPE_FLAGS, AVP_PROP_SHAPE_LOCK_USER,
+    AVP_PROP_SHAPE_VERSION, AVP_PROP_STRAT_TYPE,
     AVP_TYPE_FRAGMENT, AVP_TYPE_MORPH, AVP_TYPE_NAMED_RESOURCE,
 )
 from .shape_processor import process_shape
@@ -149,6 +152,24 @@ def _apply_parent_frag_props(scan, shp_idx: int, obj) -> None:
         return
     _set_prop(obj, AVP_PROP_FRAG_TYPE, sf.frag_type_name or "")
     _set_prop(obj, AVP_PROP_FRAG_COUNT, _frag_count_for_parent(scan, sf))
+    sound = sf.sound
+    if sound is None and sf.frag_type_name:
+        for ft in scan.frag_types:
+            if ft.name.lower() == sf.frag_type_name.lower():
+                sound = ft.sound
+                break
+    for k, v in frag_sound_props(sound).items():
+        _set_prop(obj, k, v)
+
+
+def _apply_shape_header_props(obj, header) -> None:
+    """Record SHPHEAD1 leftovers (version/flags/lock_user) on a mesh."""
+    if obj is None or header is None:
+        return
+    _set_prop(obj, AVP_PROP_SHAPE_VERSION, header.version_no)
+    _set_prop(obj, AVP_PROP_SHAPE_FLAGS, header.flags)
+    if header.lock_user:
+        _set_prop(obj, AVP_PROP_SHAPE_LOCK_USER, header.lock_user)
 
 
 def classify_placement(flags: int, is_morph_parent: bool,
@@ -314,6 +335,9 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                                     scan.strategy_info[i],
                                     scan.strategy_ids.get(i, -1)).items():
                                 _set_prop(obj, k, v)
+                        _apply_shape_header_props(
+                            obj, scan.shape_headers[shp_idx]
+                            if shp_idx < len(scan.shape_headers) else None)
                         if shp_idx < len(scan.shape_centres) \
                                 and scan.shape_centres[shp_idx] is not None:
                             _sc = scan.shape_centres[shp_idx]
@@ -372,6 +396,14 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                     _set_prop(obj, AVP_PROP_TYPE, AVP_TYPE_FRAGMENT)
                     _set_prop(obj, AVP_PROP_FRAG_TYPE, type_name)
                     _set_prop(obj, AVP_PROP_FRAG_COUNT, ref.num_fragments)
+                    _ft_sound = next(
+                        (ft.sound for ft in scan.frag_types
+                         if ft.name.lower() == type_name.lower()), None)
+                    for k, v in frag_sound_props(_ft_sound).items():
+                        _set_prop(obj, k, v)
+                    _apply_shape_header_props(
+                        obj, scan.shape_headers[i]
+                        if i < len(scan.shape_headers) else None)
                     lx, ly, lz = ref.location
                     ax, ay, az = apply_axis(lx, ly, lz)
                     _set_prop(obj, AVP_PROP_FRAG_LOC,
@@ -391,6 +423,9 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                     _set_prop(obj, AVP_PROP_TYPE, AVP_TYPE_NAMED_RESOURCE)
                     _set_prop(obj, AVP_PROP_RESOURCE_NAME,
                               registered_shape_name(shapes[i]) or "")
+                    _apply_shape_header_props(
+                        obj, scan.shape_headers[i]
+                        if i < len(scan.shape_headers) else None)
         except (ValueError, RuntimeError, KeyError) as e:
             log.error(f"  [named-resource {i:03d}] ERR: {type(e).__name__}: {e}")
 

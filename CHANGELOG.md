@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.4] - 2026-12-28
+
+### Added
+
+- **Shape header and fragment-sound properties.** Meshes now carry
+  `avp_shape_version`/`avp_shape_flags`/`avp_shape_lock_user` from
+  their shape header, and fragment parents/resources carry the
+  `FRGSOUND` wav/range/volume/pitch as `avp_frag_sound_*` properties.
+
 ## [1.7.3] - 2026-12-27
 
 ### Added

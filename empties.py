@@ -50,6 +50,9 @@ from .props import (
     AVP_PROP_SWITCH_TARGETS, AVP_PROP_SWITCH_LINKS, AVP_PROP_SWITCH_TARGET,
     AVP_PROP_SWITCH_ASSOC_DOOR, AVP_PROP_TRIGGER_MIN, AVP_PROP_TRIGGER_MAX,
     AVP_PROP_VOLUME_MIN, AVP_PROP_VOLUME_MAX, AVP_PROP_DAMAGE,
+    AVP_PROP_FRAG_SOUND_WAV, AVP_PROP_FRAG_SOUND_INNER,
+    AVP_PROP_FRAG_SOUND_OUTER, AVP_PROP_FRAG_SOUND_VOLUME,
+    AVP_PROP_FRAG_SOUND_PITCH,
     AVP_PROP_ALTLOC_GROUP, AVP_PROP_ALTLOC_INDEX, AVP_PROP_INDEX,
     AVP_PROP_STRAT_TYPE, AVP_PROP_STRAT_NAME, AVP_PROP_PICKUP_SUBTYPE,
     AVP_PROP_MASS, AVP_PROP_INTEGRITY, AVP_PROP_STRAT_FLAGS,
@@ -605,6 +608,20 @@ def placed_strategy_props(parsed, strategy_id: int) -> dict:
     if kind:
         props[AVP_PROP_STRAT_NAME] = kind
     return props
+
+
+def frag_sound_props(sound) -> dict:
+    """Custom-property dict for a parsed FragSound (raw source units,
+    like the SOUNDOB2 range/volume props)."""
+    if sound is None:
+        return {}
+    return {
+        AVP_PROP_FRAG_SOUND_WAV: sound.wav_name,
+        AVP_PROP_FRAG_SOUND_INNER: sound.inner_range,
+        AVP_PROP_FRAG_SOUND_OUTER: sound.outer_range,
+        AVP_PROP_FRAG_SOUND_VOLUME: sound.max_volume,
+        AVP_PROP_FRAG_SOUND_PITCH: sound.pitch,
+    }
 
 
 def create_volume_box(name, vmin, vmax, scale, collection, props) -> object:
