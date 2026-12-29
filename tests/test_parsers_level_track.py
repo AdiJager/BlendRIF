@@ -20,7 +20,7 @@ import struct
 import unittest
 
 from avp_rif_importer.parsers.level_track import (
-    parse_objtrak2,
+    parse_objtrak2, parse_traksoun,
     MAX_SECTIONS,
     MIN_PAYLOAD,
     SECTION_SIZE,
@@ -220,6 +220,31 @@ class TestParseObjtrak2Truncation(unittest.TestCase):
         self.assertEqual(len(p.sections), 1)
         self.assertEqual(p.flags, 0xAA)
         self.assertEqual(p.timer_start, 0xBB)
+
+
+class TestParseTraksoun(unittest.TestCase):
+    """TRAKSOUN layout (OBCHUNK.CPP:1291-1311): u32 inner, u32 outer,
+    i32 volume, i32 pitch, i32 flags, i32 index, wav_name cstr."""
+
+    def _payload(self, inner=5000, outer=40000, vol=127, pitch=0, flags=1,
+                 index=0, wav="door.wav"):
+        return struct.pack("<IIiiii", inner, outer, vol, pitch, flags,
+                           index) + wav.encode("ascii") + b"\x00"
+
+    def test_fields_and_role(self):
+        s = parse_traksoun(self._payload(index=1, wav="start.wav"))
+        self.assertIsNotNone(s)
+        self.assertEqual((s.inner_range, s.outer_range), (5000, 40000))
+        self.assertEqual((s.max_volume, s.pitch, s.flags, s.index),
+                         (127, 0, 1, 1))
+        self.assertEqual(s.wav_name, "start.wav")
+        self.assertEqual(s.role, "start")
+        self.assertEqual(parse_traksoun(self._payload(index=0)).role, "mid")
+        self.assertEqual(parse_traksoun(self._payload(index=2)).role, "end")
+
+    def test_short_payload_rejected(self):
+        self.assertIsNone(parse_traksoun(b"\x00" * 23))
+        self.assertIsNone(parse_traksoun(b""))
 
 
 if __name__ == "__main__":

@@ -6,6 +6,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.8] - 2026-12-28
+
+### Added
+
+- **Track placement binding.** The scan now binds each `OBJTRAK2`
+  track to its placement (`scan.track_info`), and baked track
+  empties record the parent object tag (`avp_track_parent`).
+- **Track sound properties.** `TRAKSOUN` chunks are parsed and
+  stored on track empties as per-role properties
+  (`avp_track_sound_start_*`, `_mid_*`, `_end_*` with
+  wav/inner/outer/volume/pitch/flags/index), mirroring the runtime
+  (first chunk per role wins).
+
 ## [1.7.7] - 2026-12-28
 
 ### Added

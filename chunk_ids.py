@@ -145,6 +145,7 @@ class Chunk:
     # parsers/level_track.py; see scan.py _scan_tracks for the
     # collection step.
     OBJTRAK2  = "OBJTRAK2"
+    TRAKSOUN  = "TRAKSOUN"
     VIOBJECT  = "VIOBJECT"
     VOBJPROP  = "VOBJPROP"
     ADJMDLEP  = "ADJMDLEP"

@@ -17,10 +17,11 @@ object, with one location+quaternion keyframe pair per section
 boundary. The Empty is placed at the track's pivot_start position
 (AvP -> Blender axis conversion applied).
 
-Binding tracks to specific meshes (which door / fan / lift a track
-drives) is a future improvement - for now every track gets a
-visually distinct Empty so the animation can be inspected in the
-viewport.
+Each baked Empty records its parent placement (`avp_track_parent`)
+and the placement's TRAKSOUN sounds as custom properties. Parenting
+the animation onto the driven mesh itself is a future improvement -
+for now every track gets a visually distinct Empty so the animation
+can be inspected in the viewport.
 """
 
 from __future__ import annotations
@@ -31,7 +32,9 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector
 
 from .props import (
-    AVP_PROP_TRACK_FLAGS, AVP_PROP_TRACK_SECTIONS, AVP_PROP_TRACK_TIMER,
+    AVP_PROP_TRACK_FLAGS, AVP_PROP_TRACK_PARENT, AVP_PROP_TRACK_SECTIONS,
+    AVP_PROP_TRACK_SOUND_COUNT, AVP_PROP_TRACK_SOUND_PREFIX,
+    AVP_PROP_TRACK_TIMER,
 )
 from .utils import apply_axis, log
 from .parsers.level_track import parse_objtrak2, LevelTrack
@@ -82,6 +85,13 @@ def bake_level_tracks(scan, base: str, cols, scale: float,
     # Late import to avoid a circular dependency at module load time.
     from .char_baker import _iter_action_fcurves
 
+    # Placement bindings keyed by track payload (FIFO per payload, so
+    # identical tracks on different objects keep their own parents).
+    bindings: dict[bytes, list] = {}
+    for _pi, (_tpayload, _sounds) in getattr(scan, "track_info", {}).items():
+        if _tpayload is not None:
+            bindings.setdefault(_tpayload, []).append((_pi, _sounds))
+
     for i, payload in enumerate(scan.objtrak_list):
         track = parse_objtrak2(payload)
         if track is None or not track.sections:
@@ -100,6 +110,41 @@ def bake_level_tracks(scan, base: str, cols, scale: float,
                 empty[_k] = _v
             except (TypeError, ValueError):
                 pass
+
+        # Placement binding: parent object tag + TRAKSOUN sounds
+        # (first chunk per role wins, mirroring setup_track_sound).
+        _queue = bindings.get(payload)
+        if _queue:
+            _pi, _sounds = _queue.pop(0)
+            _headers = getattr(scan, "all_obj_headers", [])
+            if 0 <= _pi < len(_headers):
+                _tag = getattr(_headers[_pi], "tag", "") or ""
+                try:
+                    empty[AVP_PROP_TRACK_PARENT] = _tag
+                except (TypeError, ValueError):
+                    pass
+            _seen_roles: set[str] = set()
+            _stored = 0
+            for _snd in _sounds:
+                if _snd.role in _seen_roles:
+                    continue
+                _seen_roles.add(_snd.role)
+                _base = f"{AVP_PROP_TRACK_SOUND_PREFIX}_{_snd.role}"
+                for _suffix, _val in (
+                        ("wav", _snd.wav_name), ("inner", _snd.inner_range),
+                        ("outer", _snd.outer_range),
+                        ("volume", _snd.max_volume), ("pitch", _snd.pitch),
+                        ("flags", _snd.flags), ("index", _snd.index)):
+                    try:
+                        empty[f"{_base}_{_suffix}"] = _val
+                    except (TypeError, ValueError):
+                        pass
+                _stored += 1
+            if _stored:
+                try:
+                    empty[AVP_PROP_TRACK_SOUND_COUNT] = _stored
+                except (TypeError, ValueError):
+                    pass
 
         action = bpy.data.actions.new(name)
         action.use_fake_user = True

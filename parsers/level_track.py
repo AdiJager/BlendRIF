@@ -113,3 +113,47 @@ def parse_objtrak2(data: bytes) -> LevelTrack | None:
     except (struct.error, IndexError) as e:
         log.warning(f"parse_objtrak2: {type(e).__name__}: {e}")
         return None
+
+
+# ---------------------------------------------------------------------------
+# TRAKSOUN - per-object track sound (Object_Track_Sound_Chunk,
+# OBCHUNK.CPP:1291-1311; consumed by setup_track_sound in Objsetup.cpp).
+# Payload: u32 inner_range, u32 outer_range, i32 max_volume, i32 pitch,
+# i32 flags, i32 index, wav_name cstr. The index selects which phase of
+# the track plays the sound: 0 = mid (looping travel), 1 = start,
+# 2 = end. An RBOBJECT may carry up to three TRAKSOUN children; the
+# runtime keeps the first chunk per index.
+# ---------------------------------------------------------------------------
+
+TRACK_SOUND_ROLES = {0: "mid", 1: "start", 2: "end"}
+
+
+@dataclass
+class TrackSound:
+    inner_range: int
+    outer_range: int
+    max_volume: int
+    pitch: int
+    flags: int
+    index: int
+    wav_name: str
+
+    @property
+    def role(self) -> str:
+        return TRACK_SOUND_ROLES.get(self.index, f"idx{self.index}")
+
+
+def parse_traksoun(data: bytes) -> TrackSound | None:
+    """Parse a TRAKSOUN payload, or None if malformed."""
+    if len(data) < 24:
+        return None
+    try:
+        inner, outer, volume, pitch, flags, index = struct.unpack_from(
+            "<IIiiii", data, 0)
+    except struct.error:
+        return None
+    end = data.find(b"\x00", 24)
+    wav_raw = data[24:end] if end >= 0 else data[24:]
+    return TrackSound(inner_range=inner, outer_range=outer,
+                      max_volume=volume, pitch=pitch, flags=flags,
+                      index=index, wav_name=wav_raw.decode("latin-1"))

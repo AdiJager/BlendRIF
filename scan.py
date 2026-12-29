@@ -57,6 +57,7 @@ from .parsers.shapes import (
     parse_shphead1, parse_objhead1, parse_shpmorph, parse_shppcinf,
 )
 from .parsers.lights import parse_plobjlit
+from .parsers.level_track import parse_traksoun
 from .parsers.markers import (
     parse_altlocat, parse_avpgenex, parse_avpgenex_altlocat,
     parse_indsound, parse_modacous, parse_pargendata, parse_plachidt,
@@ -235,6 +236,10 @@ class ScanResult:
     # Raw payloads as returned by find_all_chunks; parsing lives in
     # parsers/level_track.py (chunk id is OBJTRAK2, no "C").
     objtrak_list: list = field(default_factory=list)
+    # Placement index -> (OBJTRAK2 payload | None, tuple[TrackSound, ...]):
+    # the track bound to that placement and its TRAKSOUN sounds.
+    # objtrak_list is kept for the baker's document-order iteration.
+    track_info: dict = field(default_factory=dict)        # int -> tuple
     # Character skeleton + animation. char_bones is a flat list in DFS
     # pre-order (parent before child); each bone carries parent_name
     # and its own ObjAllSequences. char_bones_by_name is a lowercased
@@ -426,6 +431,11 @@ class RifScanner:
                 _alt = parse_altlocat(og.altlocat)
                 if _alt is not None:
                     scan.altlocat_info[_pi] = _alt
+            if og.trak is not None or og.traksoun:
+                _sounds = tuple(
+                    s for s in (parse_traksoun(p) for p in og.traksoun)
+                    if s is not None)
+                scan.track_info[_pi] = (og.trak, _sounds)
             if oh.shape_id >= 0:
                 scan.id_to_objs.setdefault(oh.shape_id, []).append(oh)
             if oh.tag:

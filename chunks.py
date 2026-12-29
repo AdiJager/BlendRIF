@@ -67,6 +67,8 @@ class ObjectGroup:
     altlocat: bytes | None = None       # raw ALTLOCAT payload
     aimod_master: bool = False          # AIMODMAS marker present (MODULEDT)
     aimod_slave: int | None = None      # AIMODSLA master index (MODULEDT)
+    trak: bytes | None = None           # OBJTRAK2 payload (level track)
+    traksoun: tuple[bytes, ...] = ()    # TRAKSOUN payloads (start/mid/end)
 
 
 def parse_avpstrat(payload: bytes) -> tuple[int | None, int | None]:
@@ -326,5 +328,7 @@ def collect_rbobject(decoded: bytes,
                                modacous=modacous,
                                altlocat=_first(g.get(Chunk.ALTLOCAT)),
                                aimod_master=aimod_master,
-                               aimod_slave=aimod_slave))
+                               aimod_slave=aimod_slave,
+                               trak=_first(g.get(Chunk.OBJTRAK2)),
+                               traksoun=tuple(g.get(Chunk.TRAKSOUN) or ())))
     return out

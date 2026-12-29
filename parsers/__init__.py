@@ -26,7 +26,9 @@ from .bitmaps import (
     parse_shbmpnam,
 )
 from .lights import StdLight, PlacedObjectLight, parse_stdlight, parse_plobjlit
-from .level_track import TrackSection, LevelTrack, parse_objtrak2
+from .level_track import (
+    TrackSection, LevelTrack, parse_objtrak2, TrackSound, parse_traksoun,
+)
 from .markers import (
     DumObj, PlachId, AvpGener, SoundOb2, AvpStart, CamOrign,
     PathPoint, AvpPath2, GenExSet, ModuleAcoustics, AltLocation, AltLocat,
@@ -79,6 +81,7 @@ __all__ = [
     "StdLight", "PlacedObjectLight", "parse_stdlight", "parse_plobjlit",
     # level tracks
     "TrackSection", "LevelTrack", "parse_objtrak2",
+    "TrackSound", "parse_traksoun",
     # markers
     "DumObj", "PlachId", "AvpGener", "SoundOb2", "AvpStart", "CamOrign",
     "PathPoint", "AvpPath2", "GenExSet", "ModuleAcoustics",

@@ -47,6 +47,12 @@ AVP_PROP_PLOBJLIT_EXTRA    = "avp_plobjlit_extra"
 AVP_PROP_TRACK_FLAGS       = "avp_track_flags"
 AVP_PROP_TRACK_TIMER       = "avp_track_timer_start"
 AVP_PROP_TRACK_SECTIONS    = "avp_track_sections"
+AVP_PROP_TRACK_PARENT      = "avp_track_parent"
+AVP_PROP_TRACK_SOUND_COUNT = "avp_track_sound_count"
+# Per-role track-sound keys are built as f"{prefix}_{role}_{field}" with
+# role in {start, mid, end} (TRAKSOUN index 1/0/2) and field in
+# {wav, inner, outer, volume, pitch, flags, index}.
+AVP_PROP_TRACK_SOUND_PREFIX = "avp_track_sound"
 AVP_PROP_FLAGS             = "avp_flags"
 AVP_PROP_SND_NAME          = "avp_snd_name"
 AVP_PROP_WAV_NAME          = "avp_wav_name"
