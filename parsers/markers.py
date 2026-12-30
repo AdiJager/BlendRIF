@@ -439,9 +439,11 @@ class AdjacentModule:
 
 
 def parse_adjmdlep(data: bytes) -> list[AdjacentModule] | None:
-    """Parse an ADJMDLEP payload: the modules that can be walked into
-    from this one, each with the point where they meet. The list may be
-    empty; None when malformed."""
+    """Parse an ADJMDLEP payload: the modules next to this one, each with
+    the point where they meet. The flags say more (chunk_object.hpp): 1 the
+    point was set by hand, 2 and 4 one module lies inside the other, 8 the
+    way is vertical, for aliens only. The list may be empty; None when
+    malformed."""
     count = _record_count(data, 20, "parse_adjmdlep")
     if count is None:
         return None
