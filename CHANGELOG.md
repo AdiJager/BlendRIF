@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.11] - 2026-12-30
+
+### Fixed
+
+- **Objects with the same name keep their own properties.** When a name was
+  taken, the properties went to the object that had it first. This happened to
+  an object without a name that shares its shape with another one, and a level
+  opened a second time got no properties at all.
+
 ## [1.8.10] - 2026-12-30
 
 ### Fixed
