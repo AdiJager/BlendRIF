@@ -57,6 +57,8 @@ class ImportCounters:
     altloc_skipped: int = 0     # ALTLOCAT locations skipped (option off)
     pargen: int = 0             # particle-generator empties (Stage 3b)
     pargen_skipped: int = 0     # particle generators skipped (avpgener off)
+    decals: int = 0             # AVPDECAL quad meshes created (Stage 3c)
+    decals_skipped: int = 0     # decals skipped (option off / no module)
     lights: int = 0             # LIGHTSET lights
     anims: int = 0              # OBJTRAK2 level-track animations
     smooth: int = 0             # meshes smoothed by Auto Smooth

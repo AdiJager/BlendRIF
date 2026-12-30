@@ -59,7 +59,8 @@ from .parsers.shapes import (
 from .parsers.lights import parse_plobjlit
 from .parsers.level_track import parse_traksoun
 from .parsers.markers import (
-    parse_altlocat, parse_ambience, parse_avpenvir, parse_avpgenex,
+    parse_altlocat, parse_ambience, parse_avpdecal, parse_avpenvir,
+    parse_avpgenex,
     parse_avpgenex_altlocat, parse_envacous, parse_envpalet, parse_envtxlit,
     parse_glogendc, parse_gmodhead, parse_indsound, parse_modacous,
     parse_pargendata, parse_plachidt, parse_rantexid, parse_setpalst,
@@ -203,6 +204,7 @@ class ScanResult:
     altlocat_info: dict = field(default_factory=dict)   # placement -> AltLocat
     generator_altlocs: dict = field(default_factory=dict)  # gen name -> AltLocat
     particle_generators: list = field(default_factory=list)  # list[ParticleGenerator]
+    decals: list = field(default_factory=list)              # list[Decal] (AVPDECAL)
     # Virtual objects (SPECLOBJ > VIOBJECT) with their strategies.
     virtual_objects: list = field(default_factory=list)  # list[VirtualObject]
     # Multi-map, one entry per unique shape_id, each holding every
@@ -500,6 +502,10 @@ class RifScanner:
                     pg = self._parse_particle_generator(cdata)
                     if pg is not None:
                         scan.particle_generators.append(pg)
+                elif cid == Chunk.AVPDECAL:
+                    parsed_decals = parse_avpdecal(cdata)
+                    if parsed_decals:
+                        scan.decals.extend(parsed_decals)
                 elif cid == Chunk.AVPGENEX:
                     gname, settings = parse_avpgenex(cdata)
                     if gname and settings is not None \

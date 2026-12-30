@@ -112,6 +112,8 @@ COLLECTION_GROUPS = {
     "pickups":        "Pickups",
     "shapes":         "Shapes",
     "switches":       "Switches",
+    # Pre-placed decal quads (AVPDECAL), textured from the partclfx atlas.
+    "decals":         "Decals",
     "dummies":        "Dummies",
     "hierarchies":    "Hierarchies",
     "generators":     "Generators",
@@ -146,8 +148,9 @@ COLLECTION_GROUPS = {
 # the caller passes them in enable_optional.
 OPTIONAL_COLLECTION_GROUPS = {"waypoints", "morphs", "fragments", "orphans",
                               "modules", "doors", "pickups", "shapes",
-                              "switches", "kill_zones", "objectives",
+                              "switches", "decals", "kill_zones", "objectives",
                               "alt_locations"}
 
 # Geometry subcollections nested under the Geometry collection.
-GEOMETRY_SUBCOLLECTIONS = {"modules", "doors", "pickups", "shapes", "switches"}
+GEOMETRY_SUBCOLLECTIONS = {"modules", "doors", "pickups", "shapes", "switches",
+                           "decals"}

@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-30
+
+### Added
+
+- **Pre-placed decals.** `AVPDECAL` records are imported as textured
+  quad meshes (`Geometry > Decals`) sampling the special-FX atlas
+  (`Common\partclfx.RIM`) at the per-type UV rectangles from the
+  game's decal table, with `avp_decal_*` source properties. Gated by
+  the new **Import Decals** option (on by default).
+
 ## [1.7.9] - 2026-12-28
 
 ### Added

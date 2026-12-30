@@ -122,6 +122,7 @@ class Chunk:
     GAMEMODE  = "GAMEMODE"    # game-mode container
     GMODHEAD  = "GMODHEAD"    # game-mode header (GAMEMODE child)
     SETPALST  = "SETPALST"    # preset palette store header (GAMEMODE child)
+    AVPDECAL  = "AVPDECAL"    # pre-placed decals (SPECLOBJ child)
 
     # --- lights / animation -------------------------------------------
     LIGHTSET  = "LIGHTSET"

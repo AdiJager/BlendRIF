@@ -130,6 +130,10 @@ def print_summary(op, scan, state, counters, ctx):
         log.info(f"  Particle generators:  {counters.pargen}"
                  + (f"  [{counters.pargen_skipped} skipped]"
                     if counters.pargen_skipped else ""))
+    if counters.decals or counters.decals_skipped:
+        log.info(f"  Decals:             {counters.decals} quads"
+                 + (f"  [{counters.decals_skipped} skipped]"
+                    if counters.decals_skipped else ""))
     log.info(f"  Markers:              dum={counters.dum}, ph={counters.ph}, "
              f"gen={counters.gen}, snd={counters.snd}, "
              f"ps={counters.ps}, cam={counters.cam}, "

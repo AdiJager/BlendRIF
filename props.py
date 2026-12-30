@@ -53,6 +53,11 @@ AVP_PROP_TRACK_SOUND_COUNT = "avp_track_sound_count"
 # role in {start, mid, end} (TRAKSOUN index 1/0/2) and field in
 # {wav, inner, outer, volume, pitch, flags, index}.
 AVP_PROP_TRACK_SOUND_PREFIX = "avp_track_sound"
+AVP_PROP_DECAL_ID           = "avp_decal_id"
+AVP_PROP_DECAL_NAME         = "avp_decal_name"
+AVP_PROP_DECAL_U_OFFSET     = "avp_decal_u_offset"
+AVP_PROP_DECAL_OBJECT_INDEX = "avp_decal_object_index"
+AVP_PROP_DECAL_MODULE       = "avp_decal_module"
 AVP_PROP_FLAGS             = "avp_flags"
 AVP_PROP_SND_NAME          = "avp_snd_name"
 AVP_PROP_WAV_NAME          = "avp_wav_name"

@@ -78,8 +78,9 @@ from .stages_geometry import (
 from .empties import OBJECTIVE_TYPES
 from .parsers.strategies import DeathVolume
 from .stages_markers import (
-    run_stage_lights, run_stage_markers, run_stage_virtual,
+    run_stage_lights, run_stage_markers, run_stage_virtual, run_stage_decals,
     StageLightsConfig, StageMarkersConfig, StageVirtualConfig,
+    StageDecalsConfig,
 )
 from .stages_animation import (
     run_stage_level_animations, run_stage_char_animations,
@@ -163,6 +164,11 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         name="Import Particle Generators", default=False,
         description="Import particle emitters (PARGENER) as empties in the "
                     "Generators collection. Off by default")
+    import_decals: bpy.props.BoolProperty(
+        name="Import Decals", default=True,
+        description="Import pre-placed decals (AVPDECAL: scorch marks, "
+                    "blood pools, bullet holes) as textured quads in the "
+                    "Decals collection. On by default")
     import_alt_locations: bpy.props.BoolProperty(
         name="Import Alt. Locations", default=False,
         description="Create empties at alternate-location positions "
@@ -341,7 +347,8 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                  f"Fragments={'ON' if self.import_fragments else 'OFF'}, "
                  f"Objectives={'ON' if self.import_objectives else 'OFF'}, "
                  f"AltLoc={'ON' if self.import_alt_locations else 'OFF'}, "
-                 f"ParGen={'ON' if self.import_particle_generators else 'OFF'}")
+                 f"ParGen={'ON' if self.import_particle_generators else 'OFF'}, "
+                 f"Decals={'ON' if self.import_decals else 'OFF'}")
         log.info(f"Import Materials={'ON' if self.import_materials else 'OFF'}")
         log.info(f"Auto Smooth={'ON' if self.auto_smooth else 'OFF'}"
                  + (f" ({smooth_deg:.1f} deg)" if self.auto_smooth else ""))
@@ -437,6 +444,8 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         if self.import_alt_locations and (scan.altlocat_info
                                           or scan.generator_altlocs):
             optional.add("alt_locations")
+        if self.import_decals and scan.decals:
+            optional.add("decals")
         cols = create_import_collections(base, enable_optional=optional)
         log.info(f"Created collection: {cols['__main__'].name}")
         if scan.shmpnam_entries:
@@ -487,6 +496,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             import_objectives=self.import_objectives,
             import_alt_locations=self.import_alt_locations,
             import_particle_generators=self.import_particle_generators,
+            import_decals=self.import_decals,
             placed_positions=scan.placed_positions,
             all_objects=scan.all_obj_headers,
             level_hint=scan.level_name,
@@ -595,6 +605,16 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             scan, counters, base, cols,
         )
         state["timings"]["Stage 3b Virtual"] = time.perf_counter() - t
+
+        t = time.perf_counter()
+        run_stage_decals(
+            StageDecalsConfig(import_decals=self.import_decals,
+                              import_materials=self.import_materials,
+                              scale=scale),
+            scan, counters, base, cols, tex_idx, ctx.mat_cache,
+        )
+        if scan.decals and self.import_decals:
+            state["timings"]["Stage 3c Decals"] = time.perf_counter() - t
 
         t = time.perf_counter()
         run_stage_level_animations(

@@ -22,6 +22,7 @@ from .empties import (
     create_altloc_objects, create_particle_generator_empties,
     OBJECTIVE_TYPES,
 )
+from .decals import create_decal_quads, decal_material
 from .parsers.strategies import DeathVolume
 
 
@@ -180,3 +181,34 @@ def run_stage_virtual(cfg: StageVirtualConfig, scan, counters, base, cols):
         log.info(f"  Kill zones skipped (option off): {counters.kill_skipped}")
     if counters.obj_skipped:
         log.info(f"  Objectives skipped (option off): {counters.obj_skipped}")
+
+
+@dataclass(frozen=True)
+class StageDecalsConfig:
+    """Operator-derived toggles consumed by Stage 3c (AVPDECAL quads)."""
+    import_decals: bool
+    import_materials: bool
+    scale: float
+
+
+def run_stage_decals(cfg: StageDecalsConfig, scan, counters, base, cols,
+                     tex_idx, mat_cache):
+    """Create textured quad meshes from AVPDECAL records (Stage 3c)."""
+    if not scan.decals:
+        return
+    if not cfg.import_decals:
+        counters.decals_skipped += len(scan.decals)
+        log.info(f"  Decals skipped (option off): {counters.decals_skipped}")
+        return
+    decals_col = cols.get("decals")
+    if decals_col is None:
+        return
+    log.info("")
+    log.info("--- Stage 3c: Decals (AVPDECAL) ---")
+    material = decal_material(tex_idx, mat_cache, cfg.import_materials)
+    created, skipped = create_decal_quads(
+        scan.decals, base, cfg.scale, decals_col, scan.objects, material)
+    counters.decals += created
+    counters.decals_skipped += skipped
+    log.info(f"  Decals: {created} quad(s)"
+             + (f"  [{skipped} skipped]" if skipped else ""))

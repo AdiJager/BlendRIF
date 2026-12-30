@@ -790,6 +790,47 @@ class SetPalSt:
     palette_count: int = 0
 
 
+@dataclass
+class Decal:
+    """One AVPDECAL record (AVP_Decal, AVPCHUNK.HPP:300-306)."""
+    decal_id: int
+    vertices: tuple[tuple[int, int, int], tuple[int, int, int],
+                    tuple[int, int, int], tuple[int, int, int]]
+    u_offset: int
+    object_index: int
+
+
+def parse_avpdecal(data: bytes) -> list[Decal] | None:
+    """Parse an AVPDECAL payload: num_decals + decal_size + records.
+
+    Mirrors the game loader (AVPCHUNK.CPP:698-732): records are read
+    at the stored stride into a sizeof(AVP_Decal)-sized buffer, so a
+    short stride zero-pads and a long stride is truncated per record.
+    """
+    if len(data) < 8:
+        return None
+    try:
+        num_decals, decal_size = struct.unpack_from("<ii", data, 0)
+    except struct.error:
+        return None
+    if num_decals < 0 or num_decals > 100000 or decal_size <= 0:
+        return None
+    record_size = 60  # sizeof(AVP_Decal): 4 + 4*12 + 4 + 4
+    out: list[Decal] = []
+    for i in range(num_decals):
+        off = 8 + i * decal_size
+        raw = data[off:off + record_size]
+        if len(raw) < record_size:
+            raw = raw + b"\x00" * (record_size - len(raw))
+        decal_id = struct.unpack_from("<i", raw, 0)[0]
+        verts = tuple(struct.unpack_from("<iii", raw, 4 + 12 * j)
+                      for j in range(4))
+        u_offset, object_index = struct.unpack_from("<ii", raw, 52)
+        out.append(Decal(decal_id=decal_id, vertices=verts,
+                         u_offset=u_offset, object_index=object_index))
+    return out
+
+
 def parse_setpalst(data: bytes) -> SetPalSt | None:
     if len(data) < 20:
         return None
