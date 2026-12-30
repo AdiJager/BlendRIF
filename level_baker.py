@@ -181,10 +181,14 @@ def bake_level_tracks(scan, base: str, cols, scale: float,
         anim.action = action
 
         current_frame = 1
+        prev_rot = None
         for j, section in enumerate(track.sections):
             # Start of section - keyframe at current_frame
             loc_s = _pivot_to_blender(section.pivot_start, scale)
             rot_s = _quat_to_blender(section.quat_start)
+            # Same sign as the key before, or Blender turns the long way.
+            if prev_rot is not None:
+                rot_s.make_compatible(prev_rot)
             empty.location = loc_s
             empty.rotation_quaternion = rot_s
             empty.keyframe_insert("location", frame=current_frame)
@@ -194,6 +198,8 @@ def bake_level_tracks(scan, base: str, cols, scale: float,
             # End of section - keyframe at current_frame + section_frames
             loc_e = _pivot_to_blender(section.pivot_end, scale)
             rot_e = _quat_to_blender(section.quat_end)
+            rot_e.make_compatible(rot_s)
+            prev_rot = rot_e
             end_frame = current_frame + section_frames
             empty.location = loc_e
             empty.rotation_quaternion = rot_e
