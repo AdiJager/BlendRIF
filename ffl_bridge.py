@@ -11,6 +11,8 @@ pattern as discovery.py (base + up to 4 parents).
 Never raises. On any failure, returns a 'failed' result and lets the
 import continue without materials. Extraction runs only once:
 if _ffl_unpacked/ already contains at least one PNG, it is reused.
+An older version wrote the pictures upside down. In such a folder the
+upside-down ones are written again, and nothing else is touched.
 
 Snd*.ffl archives (sound-only, no ILBM bitmaps) are skipped, matching
 the behaviour of the standalone texture importer. The archive count
@@ -55,6 +57,8 @@ def ensure_textures(rif_path: str, *,
     cached = _first_dir_with_png(
         _candidates(base, ("fastfile", "_ffl_unpacked")))
     if cached is not None:
+        if _upside_down(cached):
+            return _put_right(cached, progress_cb)
         n = _count_png(cached)
         return FflExtractResult("cached", cached, n,
                                 f"using {n} cached PNG")
@@ -95,6 +99,45 @@ def ensure_textures(rif_path: str, *,
 
 
 # --- helpers ---------------------------------------------------------------
+
+def _put_right(unpacked: str, progress_cb) -> FflExtractResult:
+    """Write the upside-down pictures of an unpacked folder again."""
+    log.warning(f"FFL extract: pictures in {unpacked} are upside down, as "
+                f"an older version wrote them. Those are written again")
+    try:
+        from .ffl_extractor import put_right
+        stats = put_right(os.path.dirname(unpacked), unpacked,
+                          progress_cb=progress_cb)
+    except Exception as e:                                  # noqa: BLE001
+        log.error(f"FFL extract failed: {e}")
+        return FflExtractResult("failed", None, 0, str(e))
+    if stats["left"]:
+        log.warning(f"FFL extract: {stats['left']} picture(s) are not the "
+                    f"ones from the archives and were left as they are. "
+                    f"They may still be upside down")
+    return FflExtractResult(
+        "extracted", unpacked, _count_png(unpacked),
+        f"{stats['written']} PNG written again, {stats['kept']} kept, "
+        f"{stats['left']} left as they are")
+
+
+def _upside_down(unpacked: str) -> bool:
+    """True when an unpacked folder holds its pictures upside down.
+
+    The pictures are compared with the archives beside the folder. With no
+    archives there is nothing to compare with, or to unpack again from, and
+    the folder is used as it is.
+    """
+    fastfile = os.path.dirname(unpacked)
+    if not any(not f.lower().startswith("snd") for f in _list_ffl(fastfile)):
+        return False
+    try:
+        from .ffl_extractor import unpacked_way_up
+        return unpacked_way_up(fastfile, unpacked) == "upside down"
+    except Exception as e:                                  # noqa: BLE001
+        log.warning(f"FFL extract: could not check {unpacked}: {e}")
+        return False
+
 
 def _candidates(base: str, subparts: tuple[str, ...]):
     """Yield base/subparts, parent/subparts, ... up to _LEVELS_UP."""

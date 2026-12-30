@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Textures were upside down.** The pictures unpacked from the game's
+  archives were written with their rows in reverse, so every surface
+  showed its picture upside down. Where one picture holds several things,
+  the wrong one appeared: the floor of `Hangar`'s first room showed signs
+  and not its grating. Models were affected too. Pictures are now written
+  the right way up. In a `_ffl_unpacked` folder written by an older
+  version the upside-down pictures are written again on the next import.
+  Nothing else in the folder is touched: a picture you have painted over
+  stays, and a warning says how many such pictures were left.
+
 ## [1.8.4] - 2026-12-30
 
 ### Added

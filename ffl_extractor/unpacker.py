@@ -26,7 +26,7 @@ from .ilbm import (
     decode_ilbm_body, ilbm_to_rgba,
     _MASK_TRANSPARENT,
 )
-from .png_writer import save_png
+from .png_writer import png_way_up, save_png
 
 
 ProgressCb = Callable[[int, int, str], None]
@@ -37,11 +37,7 @@ def extract_all(ffl_dir: str, out_dir: str, *,
                 max_depth: int = 5,
                 progress_cb: ProgressCb | None = None) -> dict:
     """Extract every .ffl under ffl_dir into out_dir; return stats."""
-    files = sorted(
-        f for f in os.listdir(ffl_dir) if f.lower().endswith(".ffl")
-    )
-    if skip_snd:
-        files = [f for f in files if not f.lower().startswith("snd")]
+    files = _archives(ffl_dir, skip_snd)
 
     os.makedirs(out_dir, exist_ok=True)
     stats = {"archives": 0, "png": 0, "unknown": 0, "nested": 0}
@@ -76,19 +72,136 @@ def extract_all(ffl_dir: str, out_dir: str, *,
     return stats
 
 
+def unpacked_way_up(ffl_dir: str, out_dir: str, *,
+                    skip_snd: bool = True,
+                    max_depth: int = 5,
+                    sample: int = 3) -> str:
+    """Return how the pictures already in out_dir are held.
+
+    "upside down" as soon as one picture is, "upright" when the ones looked
+    at are, "" when none can tell. Each is compared with the archive it came
+    from, so the answer does not depend on who unpacked the folder: an older
+    version wrote every picture upside down, and BlendAvP shares the folder
+    and wrote them upright.
+
+    Up to `sample` pictures are taken from the start of the archives and as
+    many from their end, so a folder that was only half put right is found
+    wherever the work stopped.
+    """
+    names = _archives(ffl_dir, skip_snd)
+    upright = 0
+    for from_the_end in (False, True):
+        found = 0
+        seen: set[int] = set()
+        for fname in names[::-1] if from_the_end else names:
+            pictures = _archive_pictures(ffl_dir, fname, out_dir,
+                                         max_depth, seen)
+            if from_the_end:
+                pictures = reversed(list(pictures))
+            for png_path, ilbm in pictures:
+                if not os.path.isfile(png_path):
+                    continue
+                way = png_way_up(png_path, _rgba(ilbm),
+                                 ilbm.bmhd.width, ilbm.bmhd.height)
+                if way == "upside down":
+                    return way
+                if way == "upright":
+                    found += 1
+                    if found >= sample:
+                        break
+            if found >= sample:
+                break
+        upright += found
+    return "upright" if upright else ""
+
+
+def put_right(ffl_dir: str, out_dir: str, *,
+              skip_snd: bool = True,
+              max_depth: int = 5,
+              progress_cb: ProgressCb | None = None) -> dict:
+    """Write again the pictures in out_dir that are upside down or missing.
+
+    Every other file stays as it is. That includes one that is not the
+    archive's picture at all, which somebody may have painted over: it is
+    counted under "left", since it may still be upside down.
+
+    When the archives hold a name more than once, the file is judged by the
+    last picture of that name, which is the one a fresh unpack leaves.
+
+    Returns {"written", "kept", "left"}.
+    """
+    stats = {"written": 0, "kept": 0, "left": 0}
+    names = _archives(ffl_dir, skip_snd)
+
+    def pictures(report: bool):
+        seen: set[int] = set()
+        for i, fname in enumerate(names, 1):
+            if report and progress_cb is not None:
+                progress_cb(i, len(names), fname)
+            yield from _archive_pictures(ffl_dir, fname, out_dir,
+                                         max_depth, seen)
+
+    last = {os.path.normcase(png_path): at
+            for at, (png_path, _ilbm) in enumerate(pictures(False))}
+    for at, (png_path, ilbm) in enumerate(pictures(True)):
+        if last[os.path.normcase(png_path)] == at:
+            rgba = _rgba(ilbm)
+            width, height = ilbm.bmhd.width, ilbm.bmhd.height
+            way = (png_way_up(png_path, rgba, width, height)
+                   if os.path.isfile(png_path) else "missing")
+            if way in ("missing", "upside down"):
+                if save_png(png_path, rgba, width, height):
+                    stats["written"] += 1
+            elif way:
+                stats["kept"] += 1
+            else:
+                stats["left"] += 1
+    return stats
+
+
+def _archive_pictures(ffl_dir: str, fname: str, out_dir: str,
+                      max_depth: int, seen: set[int]):
+    """Yield `(png path, picture)` for one archive file of a folder."""
+    try:
+        with open(os.path.join(ffl_dir, fname), "rb") as f:
+            data = f.read()
+    except OSError as e:
+        log.warning(f"FFL read failed: {fname}: {e}")
+        return
+    yield from _pictures(data, out_dir, 0, max_depth, seen,
+                         {"unknown": 0, "rffl": 0})
+
+
 def unpack_rffl_recursive(data: bytes, out_dir: str, *,
                           depth: int = 0,
                           max_depth: int = 5,
                           seen: set[int] | None = None) -> dict:
     """Unpack one RFFL buffer recursively; return per-call stats."""
-    if seen is None:
-        seen = set()
+    stats = {"png": 0, "unknown": 0, "rffl": 0}
+    for png_path, ilbm in _pictures(data, out_dir, depth, max_depth,
+                                    set() if seen is None else seen, stats):
+        if save_png(png_path, _rgba(ilbm),
+                    ilbm.bmhd.width, ilbm.bmhd.height):
+            stats["png"] += 1
+        else:
+            stats["unknown"] += 1
+    return stats
+
+
+def _pictures(data: bytes, out_dir: str, depth: int, max_depth: int,
+              seen: set[int], stats: dict, nested: bool = False):
+    """Yield `(png path, picture)` for every picture in one RFFL buffer,
+    the archives inside it included.
+
+    `stats` counts what is not a picture: "unknown" entries at any depth,
+    and under "rffl" the archives directly inside this buffer.
+    """
     if depth > max_depth:
-        return {"png": 0, "unknown": 0, "rffl": 0}
+        return
 
     archive = parse_rffl(data)
     if archive is None:
-        return {"png": 0, "unknown": 0, "rffl": 0}
+        return
 
     # Cheap cycle guard: (num_files, dir_len, data_size, first bytes).
     sig = hash((
@@ -98,10 +211,9 @@ def unpack_rffl_recursive(data: bytes, out_dir: str, *,
         data[:64],
     ))
     if sig in seen:
-        return {"png": 0, "unknown": 0, "rffl": 0}
+        return
     seen.add(sig)
 
-    stats = {"png": 0, "unknown": 0, "rffl": 0}
     data_start = archive.data_start
 
     for entry in archive.entries:
@@ -112,14 +224,12 @@ def unpack_rffl_recursive(data: bytes, out_dir: str, *,
         raw = data[off:off + ln]
 
         if raw[:4] == b"RFFL":
-            stats["rffl"] += 1
+            if not nested:
+                stats["rffl"] += 1
             rel = _safe_relpath(entry.name)
             sub_dir = os.path.join(out_dir, os.path.dirname(rel)) or out_dir
-            sub = unpack_rffl_recursive(raw, sub_dir,
-                                        depth=depth + 1,
-                                        max_depth=max_depth, seen=seen)
-            stats["png"] += sub["png"]
-            stats["unknown"] += sub["unknown"]
+            yield from _pictures(raw, sub_dir, depth + 1, max_depth, seen,
+                                 stats, nested=True)
             continue
 
         iff_off = find_iff_start(raw)
@@ -132,23 +242,29 @@ def unpack_rffl_recursive(data: bytes, out_dir: str, *,
             stats["unknown"] += 1
             continue
 
-        bmhd = ilbm.bmhd
-        rows = decode_ilbm_body(ilbm.body, bmhd)
-        transp = (bmhd.transp_col
-                  if bmhd.masking == _MASK_TRANSPARENT else None)
-        rgba = ilbm_to_rgba(rows, ilbm.palette,
-                            bmhd.width, bmhd.height,
-                            transparent_index=transp)
-
         rel = _safe_relpath(entry.name)
         base = os.path.splitext(rel)[0]
-        png_path = os.path.join(out_dir, base + ".png")
-        if save_png(png_path, rgba, bmhd.width, bmhd.height):
-            stats["png"] += 1
-        else:
-            stats["unknown"] += 1
+        yield os.path.join(out_dir, base + ".png"), ilbm
 
-    return stats
+
+def _rgba(ilbm) -> bytes:
+    """Return a picture as RGBA bytes, top row first."""
+    bmhd = ilbm.bmhd
+    rows = decode_ilbm_body(ilbm.body, bmhd)
+    transp = (bmhd.transp_col
+              if bmhd.masking == _MASK_TRANSPARENT else None)
+    return ilbm_to_rgba(rows, ilbm.palette, bmhd.width, bmhd.height,
+                        transparent_index=transp)
+
+
+def _archives(ffl_dir: str, skip_snd: bool) -> list[str]:
+    """Return the names of the .ffl archives in a folder, in order."""
+    files = sorted(
+        f for f in os.listdir(ffl_dir) if f.lower().endswith(".ffl")
+    )
+    if skip_snd:
+        files = [f for f in files if not f.lower().startswith("snd")]
+    return files
 
 
 def _safe_relpath(name: str) -> str:
