@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.6] - 2026-12-30
+
+### Added
+
+- **Track section properties.** Track empties now carry the time, start
+  and end point, start and end rotation and object offset of every
+  `OBJTRAK2` section (`avp_track_section_times`, `_start_points`,
+  `_end_points`, `_start_quats`, `_end_quats`, `_offsets`), and the
+  `avp_index` of the object they move (`avp_track_parent_index`). The
+  baked animation still gives every section the same length.
+
 ## [1.8.5] - 2026-12-30
 
 ### Added

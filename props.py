@@ -48,6 +48,16 @@ AVP_PROP_TRACK_FLAGS       = "avp_track_flags"
 AVP_PROP_TRACK_TIMER       = "avp_track_timer_start"
 AVP_PROP_TRACK_SECTIONS    = "avp_track_sections"
 AVP_PROP_TRACK_PARENT      = "avp_track_parent"
+AVP_PROP_TRACK_PARENT_INDEX = "avp_track_parent_index"
+# Per-section arrays, in file order. Times are fixed point (65536 = 1 s),
+# points and offsets are flat x, y, z in Blender space, rotations are flat
+# x, y, z, w as stored in the file.
+AVP_PROP_TRACK_TIMES        = "avp_track_section_times"
+AVP_PROP_TRACK_START_POINTS = "avp_track_start_points"
+AVP_PROP_TRACK_END_POINTS   = "avp_track_end_points"
+AVP_PROP_TRACK_START_QUATS  = "avp_track_start_quats"
+AVP_PROP_TRACK_END_QUATS    = "avp_track_end_quats"
+AVP_PROP_TRACK_OFFSETS      = "avp_track_offsets"
 AVP_PROP_TRACK_SOUND_COUNT = "avp_track_sound_count"
 # Per-role track-sound keys are built as f"{prefix}_{role}_{field}" with
 # role in {start, mid, end} (TRAKSOUN index 1/0/2) and field in

@@ -32,11 +32,14 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector
 
 from .props import (
-    AVP_PROP_TRACK_FLAGS, AVP_PROP_TRACK_PARENT, AVP_PROP_TRACK_SECTIONS,
+    AVP_PROP_TRACK_END_POINTS, AVP_PROP_TRACK_END_QUATS,
+    AVP_PROP_TRACK_FLAGS, AVP_PROP_TRACK_OFFSETS, AVP_PROP_TRACK_PARENT,
+    AVP_PROP_TRACK_PARENT_INDEX, AVP_PROP_TRACK_SECTIONS,
     AVP_PROP_TRACK_SOUND_COUNT, AVP_PROP_TRACK_SOUND_PREFIX,
-    AVP_PROP_TRACK_TIMER,
+    AVP_PROP_TRACK_START_POINTS, AVP_PROP_TRACK_START_QUATS,
+    AVP_PROP_TRACK_TIMER, AVP_PROP_TRACK_TIMES,
 )
-from .utils import apply_axis, log
+from .utils import apply_axis, log, world_pos
 from .parsers.level_track import parse_objtrak2, LevelTrack
 
 
@@ -55,6 +58,28 @@ def _quat_to_blender(q) -> Quaternion:
     qx, qy, qz, qw = q
     q_avp = Quaternion((qw, qx, qy, qz))
     return _R_AXIS_QUAT @ q_avp
+
+
+def track_section_props(track: LevelTrack, scale: float) -> dict:
+    """Properties with every section of a track, in file order.
+
+    The baked strip gives every section the same length and shares one
+    keyframe between the end of a section and the start of the next, so
+    the times, the offsets and any jump between sections are kept here.
+    """
+    sections = track.sections
+    return {
+        AVP_PROP_TRACK_TIMES: [s.time_for_section for s in sections],
+        AVP_PROP_TRACK_START_POINTS: [
+            c for s in sections for c in world_pos(s.pivot_start, scale)],
+        AVP_PROP_TRACK_END_POINTS: [
+            c for s in sections for c in world_pos(s.pivot_end, scale)],
+        AVP_PROP_TRACK_START_QUATS: [
+            c for s in sections for c in s.quat_start],
+        AVP_PROP_TRACK_END_QUATS: [c for s in sections for c in s.quat_end],
+        AVP_PROP_TRACK_OFFSETS: [
+            c for s in sections for c in world_pos(s.object_offset, scale)],
+    }
 
 
 def bake_level_tracks(scan, base: str, cols, scale: float,
@@ -105,7 +130,8 @@ def bake_level_tracks(scan, base: str, cols, scale: float,
         anim_col.objects.link(empty)
         for _k, _v in ((AVP_PROP_TRACK_FLAGS, track.flags),
                        (AVP_PROP_TRACK_TIMER, track.timer_start),
-                       (AVP_PROP_TRACK_SECTIONS, len(track.sections))):
+                       (AVP_PROP_TRACK_SECTIONS, len(track.sections)),
+                       *track_section_props(track, scale).items()):
             try:
                 empty[_k] = _v
             except (TypeError, ValueError):
@@ -121,6 +147,8 @@ def bake_level_tracks(scan, base: str, cols, scale: float,
                 _tag = getattr(_headers[_pi], "tag", "") or ""
                 try:
                     empty[AVP_PROP_TRACK_PARENT] = _tag
+                    empty[AVP_PROP_TRACK_PARENT_INDEX] = \
+                        _headers[_pi].index_num
                 except (TypeError, ValueError):
                     pass
             _seen_roles: set[str] = set()
