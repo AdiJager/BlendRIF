@@ -111,6 +111,7 @@ class Chunk:
     # layouts in parsers/markers.py. GAMEMODE is a container whose
     # GMODHEAD header carries the mode data.
     AMBIENCE  = "AMBIENCE"    # LIGHTSET child: i32 ambience value
+    LTSETHDR  = "LTSETHDR"    # LIGHTSET header: 8-char light set name + pad
     SOUNDDIR  = "SOUNDDIR"    # sound directory path string
     AVPENVIR  = "AVPENVIR"    # sky colour + predator loadout settings
     GLOGENDC  = "GLOGENDC"    # global generator (NPC spawn) settings

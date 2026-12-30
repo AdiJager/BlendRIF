@@ -901,6 +901,19 @@ def parse_avpdecal(data: bytes) -> list[Decal] | None:
     return out
 
 
+def parse_ltsethdr(data: bytes) -> str:
+    """LTSETHDR payload: light_set_name[8] + pad (LTCHUNK.CPP:65-73).
+    The name is a fixed 8-byte field written with strncpy, so it may
+    fill all 8 bytes without a NUL terminator."""
+    if len(data) < 8:
+        return ""
+    raw = data[:8]
+    end = raw.find(b"\x00")
+    if end >= 0:
+        raw = raw[:end]
+    return raw.decode("latin-1")
+
+
 def parse_soundnam(data: bytes) -> str:
     """SOUNDNAM payload: NUL-terminated sound name (SNDCHUNK.CPP:220)."""
     end = data.find(b"\x00")

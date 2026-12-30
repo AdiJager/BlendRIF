@@ -64,7 +64,8 @@ from .parsers.markers import (
     parse_avpgenex_altlocat, parse_envacous, parse_envpalet, parse_envtxlit,
     parse_glogendc, parse_gmodhead, parse_indsound, parse_modacous,
     parse_pargendata, parse_plachidt, parse_plhisequ, parse_rantexid,
-    parse_setpalst, parse_sounddir, parse_soundnam, parse_tltconfg,
+    parse_ltsethdr, parse_setpalst, parse_sounddir, parse_soundnam,
+    parse_tltconfg,
 )
 from .parsers.markers import HierarchyExtra
 from .parsers.shapes import parse_shpcentr
@@ -246,6 +247,8 @@ class ScanResult:
     frag_resolutions: list = field(default_factory=list) # list[FragTypeResolution]
     frag_type_parents: dict = field(default_factory=dict)  # str -> list[int]
     lightset_list: list = field(default_factory=list)
+    # Per LIGHTSET group: its LTSETHDR light-set name ("" if absent).
+    lightset_names: list = field(default_factory=list)    # list[str]
     # Level track system (doors / lifts / rotating fans / platforms).
     # Raw payloads as returned by find_all_chunks; parsing lives in
     # parsers/level_track.py (chunk id is OBJTRAK2, no "C").
@@ -583,6 +586,11 @@ class RifScanner:
         payload = first(Chunk.SOUNDDIR)
         if payload is not None:
             props["avp_env_sounddir_directory"] = parse_sounddir(payload)
+        payload = first(Chunk.LTSETHDR)
+        if payload is not None:
+            _ls_name = parse_ltsethdr(payload)
+            if _ls_name:
+                props["avp_env_lightset_name"] = _ls_name
         payload = first(Chunk.AVPENVIR)
         if payload is not None:
             e = parse_avpenvir(payload)
@@ -862,6 +870,14 @@ class RifScanner:
         scan.lightset_list = find_all_chunks(decoded, Chunk.LIGHTSET,
                                              max_depth=8,
                                              resync_max=resync_max)
+        scan.lightset_names = []
+        for _ls in scan.lightset_list:
+            _nm = ""
+            for _cid, _cdata in parse_chunks(_ls, quiet=True) or []:
+                if _cid == Chunk.LTSETHDR:
+                    _nm = parse_ltsethdr(_cdata)
+                    break
+            scan.lightset_names.append(_nm)
         log.info(f"LIGHTSET: {len(scan.lightset_list)}")
         scan.objtrak_list = find_all_chunks(decoded, Chunk.OBJTRAK2,
                                             max_depth=8,

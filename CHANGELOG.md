@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.4] - 2026-12-30
+
+### Added
+
+- **Light-set name property.** `LTSETHDR` names are parsed into
+  `scan.lightset_names` and exposed as `avp_env_lightset_name` on
+  the main level collection.
+
 ## [1.8.3] - 2026-12-30
 
 ### Added
