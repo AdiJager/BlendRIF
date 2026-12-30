@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Baked rotations take the short way round.** Two neighbouring keys could
+  get opposite quaternion signs. Blender then turned the bone
+  or moving object the long way between them. Character sequences and
+  level tracks now give every key the sign of the one before it.
+
 ## [1.8.4] - 2026-12-30
 
 ### Added
