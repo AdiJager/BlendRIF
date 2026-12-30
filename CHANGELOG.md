@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or moving object the long way between them. Character sequences and
   level tracks now give every key the sign of the one before it.
 
+- **Character keys keep their own times.** A sequence's keys were spread
+  evenly over its length. Each now stands at the time the file gives it
+  (`at_frame_no`), between two frames where needed. In the alien's bite
+  the jaw closed later than it hurt. A sequence of length 0, which leaves
+  the length to the game, lasts one second instead of a frame per key.
+
 ## [1.8.4] - 2026-12-30
 
 ### Added

@@ -46,9 +46,9 @@ Blender evaluates:
 which is exactly the desired hierarchy composition. No parent
 interpolation is needed - Blender does it for us.
 
-Frame timing: Object_Animation_Frame.at_frame_no is an AvP-internal
-tick (stored as -1 sentinel in shipped RIFs); we spread frames
-uniformly across AnimSequence.sequence_time (ms) at animation_fps.
+Frame timing: Object_Animation_Frame.at_frame_no is the moment of a key
+as a share of the sequence, 65536 being AnimSequence.sequence_time (ms).
+Keys are placed there exactly, so most stand between two Blender frames.
 AvP's native animation tick is 60 Hz, so animation_fps=60 by default
 in the operator and scene.render.fps is synced to match - without it
 Blender plays the baked strips at 24/30 fps and the creature moves at
@@ -82,6 +82,9 @@ from .parsers.char_anim import (
 
 _R_AXIS_MAT3 = Matrix.Rotation(-math.pi / 2.0, 3, 'X')
 _R_AXIS_QUAT = _R_AXIS_MAT3.to_quaternion()
+
+# at_frame_no at the end of a sequence.
+WHOLE_SEQUENCE = 65536
 
 
 def _iter_action_fcurves(action):
@@ -145,33 +148,45 @@ def _rest_world_matrix(pos, quat, scale: float) -> Matrix:
 
 
 def _sequence_frame_numbers(seq: AnimSequence, fps: int,
-                            canonical_time_ms: int | None = None) -> list[int]:
+                            canonical_time_ms: int | None = None
+                            ) -> list[float]:
     """Return the Blender frame number for each RIF frame in `seq`.
 
-    Frames are spread uniformly across `canonical_time_ms` (ms) at
-    `fps`. When canonical_time_ms is None, the sequence's own
-    sequence_time is used. Callers pass the canonical time when parent
+    Every key stands at its own share (at_frame_no) of
+    `canonical_time_ms` (ms) at `fps`, not rounded to a whole frame: two
+    keys can be closer together than that. When canonical_time_ms is
+    None, the sequence's own sequence_time is used. Callers pass the canonical time when parent
     and child must share the same Blender-frame grid.
 
-    at_frame_no is deliberately ignored - it is an AvP tick value
-    (0-65535), not a Blender frame index, and is stored as the sentinel
-    -1 in shipped RIFs.
+    In the shipped RIFs every key list starts at 0 and rises (41037 lists
+    in 18 files). A list that does not is spread uniformly.
     """
     n = len(seq.frames)
     if n == 0:
         return []
     if n == 1:
-        return [1]
+        return [1.0]
 
     if canonical_time_ms is None:
-        seq_ms = max(0, int(seq.sequence_time))
-    else:
-        seq_ms = max(0, int(canonical_time_ms))
-    if seq_ms <= 0:
-        return [1 + i for i in range(n)]
+        canonical_time_ms = seq.sequence_time
+    total_frames = _sequence_length(canonical_time_ms, fps)
+    times = [f.at_frame_no for f in seq.frames]
+    if (times[0] < 0 or times[-1] > WHOLE_SEQUENCE
+            or any(b <= a for a, b in zip(times, times[1:]))):
+        log.warning(f"  seq{seq.sequence_number}_sub"
+                    f"{seq.sub_sequence_number}: key times out of order, "
+                    f"spread evenly")
+        return [1 + i * total_frames / (n - 1) for i in range(n)]
+    return [1 + at * total_frames / WHOLE_SEQUENCE for at in times]
 
-    total_frames = max(1, round(seq_ms / 1000.0 * fps))
-    return [1 + round(i * total_frames / (n - 1)) for i in range(n)]
+
+def _sequence_length(time_ms: int, fps: int) -> float:
+    """Return a sequence's length in Blender frames.
+
+    A length of 0 leaves it to the game: its code gives one, or it takes a
+    second (hmodel.cpp, InitHModelSequence). Here it is the second.
+    """
+    return (time_ms if time_ms > 0 else 1000) / 1000.0 * fps
 
 
 def bake_character_nla(scan, cols, scale: float, fps: int = 30,
@@ -240,7 +255,7 @@ def bake_character_nla(scan, cols, scale: float, fps: int = 30,
                 continue
             canonical_ms = max_time_by_key.get(key)
             frame_nos = _sequence_frame_numbers(seq, fps, canonical_ms)
-            frame_data: list[tuple[int, Matrix]] = []
+            frame_data: list[tuple[float, Matrix]] = []
             for f, fno in zip(seq.frames, frame_nos):
                 if f.flags & HIER_FLAG_DELTA_FRAME:
                     n_delta += 1
@@ -285,7 +300,7 @@ def bake_character_nla(scan, cols, scale: float, fps: int = 30,
     n_bones = 0
     n_strips = 0
     n_unmuted = 0
-    max_frame = 1
+    max_frame = 1.0
 
     for bone in scan.char_bones:
         tag = bone.name.lower()
@@ -373,10 +388,11 @@ def bake_character_nla(scan, cols, scale: float, fps: int = 30,
         obj.rotation_quaternion = rot
 
     scene = bpy.context.scene
+    max_frame = math.ceil(max_frame)
     if scene.frame_end < max_frame:
         scene.frame_end = max_frame
     scene.frame_start = 1
-    # Sync scene.render.fps to `fps`. Frames were distributed across
+    # Sync scene.render.fps to `fps`. Keys were placed in
     # sequence_time using AvP's native 60 Hz tick (animation_fps prop,
     # default 60); if Blender's scene fps stays at 24/30, the baked
     # strips play back at the wrong speed. Both character and level
