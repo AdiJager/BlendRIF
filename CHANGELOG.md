@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.5] - 2026-12-30
+
+### Added
+
+- **Module lists.** The modules a module draws (`VMDARRAY`, in drawing
+  order, with the place to go on at behind a shut door) and the modules
+  next to it (`ADJMDLEP`, with the point where they meet) are now
+  imported as `avp_visible_*` and `avp_adjacent_*` properties. The
+  numbers in them are the `avp_index` of the other modules.
+
 ## [1.8.4] - 2026-12-30
 
 ### Added

@@ -64,6 +64,8 @@ from .props import AVP_PROP_MORPH_INDEX, AVP_PROP_MORPH_PARENT, AVP_PROP_TYPE
 from .props import (
     AVP_PROP_FRAG_COUNT, AVP_PROP_FRAG_INDEX, AVP_PROP_FRAG_LOC,
     AVP_PROP_ACOUSTIC_ENV, AVP_PROP_ACOUSTIC_REVERB, AVP_PROP_AIMOD_MASTER,
+    AVP_PROP_ADJACENT_ENTRIES, AVP_PROP_ADJACENT_FLAGS,
+    AVP_PROP_ADJACENT_MODULES,
     AVP_PROP_AIMOD_SLAVE, AVP_PROP_ALTLOCATIONS, AVP_PROP_ALTLOC_GROUP,
     AVP_PROP_ALTLOC_QUATS, AVP_PROP_CENTRE, AVP_PROP_CENTRE_RADIUS,
     AVP_PROP_FRAG_NAME, AVP_PROP_FRAG_PARENT, AVP_PROP_FRAG_TYPE,
@@ -73,6 +75,8 @@ from .props import (
     AVP_PROP_RESOURCE_NAME,
     AVP_PROP_SHAPE_ID, AVP_PROP_SHAPE_FLAGS, AVP_PROP_SHAPE_LOCK_USER,
     AVP_PROP_SHAPE_VERSION, AVP_PROP_STRAT_TYPE,
+    AVP_PROP_VISIBLE_BRANCHES, AVP_PROP_VISIBLE_FLAGS,
+    AVP_PROP_VISIBLE_MODULES,
     AVP_TYPE_FRAGMENT, AVP_TYPE_MORPH, AVP_TYPE_NAMED_RESOURCE,
 )
 from .shape_processor import process_shape
@@ -132,6 +136,23 @@ def _set_prop(obj, key, value) -> None:
         obj[key] = value
     except (TypeError, ValueError):
         pass
+
+
+def module_list_props(visible, adjacent, scale) -> dict:
+    """Properties for a module's two lists of other modules. A list the
+    file does not have (None) gives none; an empty one stays empty,
+    because the game treats the two differently."""
+    props = {}
+    if visible is not None:
+        props[AVP_PROP_VISIBLE_MODULES] = [m.object_index for m in visible]
+        props[AVP_PROP_VISIBLE_BRANCHES] = [m.branch for m in visible]
+        props[AVP_PROP_VISIBLE_FLAGS] = [m.flags for m in visible]
+    if adjacent is not None:
+        props[AVP_PROP_ADJACENT_MODULES] = [m.object_index for m in adjacent]
+        props[AVP_PROP_ADJACENT_FLAGS] = [m.flags for m in adjacent]
+        props[AVP_PROP_ADJACENT_ENTRIES] = [
+            c for m in adjacent for c in world_pos(m.entry_point, scale)]
+    return props
 
 
 def _frag_count_for_parent(scan, shape_frags) -> int:
@@ -371,6 +392,11 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                         if i in scan.aimod_slave:
                             _set_prop(obj, AVP_PROP_AIMOD_SLAVE,
                                       scan.aimod_slave[i])
+                        for k, v in module_list_props(
+                                scan.visible_modules.get(i),
+                                scan.adjacent_modules.get(i),
+                                ctx.scale).items():
+                            _set_prop(obj, k, v)
                         if i in scan.altlocat_info:
                             _alt = scan.altlocat_info[i]
                             _set_prop(obj, AVP_PROP_ALTLOC_GROUP, _alt.group)
