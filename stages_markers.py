@@ -83,7 +83,8 @@ def run_stage_markers(cfg: StageMarkersConfig, scan, counters, base, cols):
         log.info(f"  DUMMYOBJ: {counters.dum}")
     if cfg.import_placed_hier and scan.placed:
         counters.ph = create_placed_hierarchy_empties(
-            scan.placed, base, cfg.scale, cols["hierarchies"])
+            scan.placed, base, cfg.scale, cols["hierarchies"],
+            extras=getattr(scan, "hier_extras", None))
         log.info(f"  PLACHIER: {counters.ph}")
     if cfg.import_avpgener and scan.avpgener_list:
         counters.gen = create_avpgener_empties(

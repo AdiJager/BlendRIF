@@ -207,6 +207,76 @@ def parse_plachidt(data: bytes) -> PlachId | None:
         return None
 
 
+@dataclass
+class TimedSoundDescription:
+    """One timed sound in a PLHISEQU (hierplace.hpp:50-55)."""
+    sound_index: int
+    start_time: int
+    end_time: int
+
+
+@dataclass
+class HierarchySequence:
+    """PLHISEQU payload (hierplace.cpp:166-218): one animation
+    sequence of a placed hierarchy, with timed sounds."""
+    index: int
+    sequence: int
+    sub_sequence: int
+    time: int
+    flags: int
+    sounds: tuple[TimedSoundDescription, ...] = ()
+    extra_data: tuple[int, ...] = ()
+
+
+def parse_plhisequ(data: bytes) -> HierarchySequence | None:
+    """Parse a PLHISEQU payload; None when malformed/truncated."""
+    if len(data) < 24:
+        return None
+    try:
+        r = BinaryReader(data)
+        index = r.i32()
+        sequence = r.i32()
+        sub_sequence = r.i32()
+        time = r.i32()
+        flags = r.i32()
+        n_sounds = r.i32()
+        if n_sounds < 0 or n_sounds > 4096:
+            return None
+        sounds = []
+        for _ in range(n_sounds):
+            if r.remaining() < 12:
+                return None
+            sounds.append(TimedSoundDescription(
+                sound_index=r.i32(), start_time=r.i32(), end_time=r.i32()))
+        if r.remaining() < 4:
+            return HierarchySequence(index, sequence, sub_sequence, time,
+                                     flags, tuple(sounds))
+        n_extra = r.i32()
+        if n_extra < 0 or n_extra > 4096:
+            return None
+        extra = []
+        for _ in range(n_extra):
+            if r.remaining() < 4:
+                return None
+            extra.append(r.i32())
+        return HierarchySequence(index, sequence, sub_sequence, time, flags,
+                                 tuple(sounds), tuple(extra))
+    except (struct.error, IndexError) as e:
+        log.warning(f"parse_plhisequ: {type(e).__name__}: {e}")
+        return None
+
+
+@dataclass
+class HierarchyExtra:
+    """Non-PLACHIDT children of one PLACHIER group (parsed in scan):
+    animation sequences, the first INDSOUND, and the AVPSTRAT
+    strategy (parsed placed-strategy dataclass or None + its id)."""
+    sequences: tuple[HierarchySequence, ...] = ()
+    sound: IndexedSound | None = None
+    strategy: object | None = None
+    strategy_id: int | None = None
+
+
 def parse_avpgener(data: bytes) -> AvpGener | None:
     """Parse an AVPGENER payload into an AvpGener, or None if malformed."""
     if len(data) < AVPGENER_MIN_SIZE:

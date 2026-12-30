@@ -78,6 +78,8 @@ from .props import (
     AVP_PROP_IND_SOUND_INNER, AVP_PROP_IND_SOUND_OUTER,
     AVP_PROP_IND_SOUND_VOLUME, AVP_PROP_IND_SOUND_PITCH,
     AVP_PROP_IND_SOUND_EXTRA, AVP_PROP_IND_SOUND_FLAGS,
+    AVP_PROP_HIER_SEQ_COUNT, AVP_PROP_HIER_SEQ_PREFIX,
+    AVP_PROP_HIER_STRATEGY_ID,
 )
 from .parsers.strategies import (
     AreaSwitch, BinSwitch, DeathVolume, DoorStrategy, FanStrategy,
@@ -173,10 +175,49 @@ def create_dummy_empties(dummies, base, scale, collection) -> int:
     return n
 
 
-def create_placed_hierarchy_empties(placed, base, scale, collection) -> int:
+def _hierarchy_extra_props(extra) -> dict:
+    """Custom-property dict for one PLACHIER group's extra children."""
+    props: dict = {}
+    if extra is None:
+        return props
+    if extra.sequences:
+        props[AVP_PROP_HIER_SEQ_COUNT] = len(extra.sequences)
+        for si, seq in enumerate(extra.sequences):
+            pre = f"{AVP_PROP_HIER_SEQ_PREFIX}_{si}"
+            props[f"{pre}_index"] = seq.index
+            props[f"{pre}_sequence"] = seq.sequence
+            props[f"{pre}_sub_sequence"] = seq.sub_sequence
+            props[f"{pre}_time"] = seq.time
+            props[f"{pre}_flags"] = seq.flags
+            flat: list[int] = []
+            for snd in seq.sounds:
+                flat.extend((snd.sound_index, snd.start_time, snd.end_time))
+            props[f"{pre}_sounds"] = tuple(flat)
+            props[f"{pre}_sound_count"] = len(seq.sounds)
+            props[f"{pre}_extra"] = tuple(seq.extra_data)
+    if extra.sound is not None:
+        s = extra.sound
+        props[AVP_PROP_IND_SOUND_INDEX] = s.index
+        props[AVP_PROP_IND_SOUND_WAV] = s.wav_name
+        props[AVP_PROP_IND_SOUND_INNER] = s.inner_range
+        props[AVP_PROP_IND_SOUND_OUTER] = s.outer_range
+        props[AVP_PROP_IND_SOUND_VOLUME] = s.max_volume
+        props[AVP_PROP_IND_SOUND_PITCH] = s.pitch
+        props[AVP_PROP_IND_SOUND_FLAGS] = s.flags
+        props[AVP_PROP_IND_SOUND_EXTRA] = tuple(s.extra_data)
+    if extra.strategy is not None and extra.strategy_id is not None:
+        props.update(placed_strategy_props(extra.strategy,
+                                           extra.strategy_id))
+    elif extra.strategy_id is not None:
+        props[AVP_PROP_HIER_STRATEGY_ID] = extra.strategy_id
+    return props
+
+
+def create_placed_hierarchy_empties(placed, base, scale, collection,
+                                    extras=None) -> int:
     """Create one cone empty per PLACHIDT record; returns the count created."""
     n = 0
-    for p in placed:
+    for gi, p in enumerate(placed):
         dt = p.get(Chunk.PLACHIDT, [])
         if not dt:
             continue
@@ -185,15 +226,17 @@ def create_placed_hierarchy_empties(placed, base, scale, collection) -> int:
             continue
         loc = world_pos(pi.location, scale)
         obj_name = _safe_name(base, "hier", pi.name, n)
+        props = {
+            AVP_PROP_TYPE:            AVP_TYPE_HIERARCHY,
+            AVP_PROP_NAME:            pi.name,
+            AVP_PROP_HIERARCHY_INDEX: pi.hierarchy_index,
+            AVP_PROP_ID:              tuple(pi.id),
+            AVP_PROP_NUM_EXTRA:       pi.num_extra,
+        }
+        if extras:
+            props.update(_hierarchy_extra_props(extras.get(gi)))
         create_empty(obj_name, loc, pi.orientation, display='CONE',
-                     collection=collection,
-                     props={
-                         AVP_PROP_TYPE:            AVP_TYPE_HIERARCHY,
-                         AVP_PROP_NAME:            pi.name,
-                         AVP_PROP_HIERARCHY_INDEX: pi.hierarchy_index,
-                         AVP_PROP_ID:              tuple(pi.id),
-                         AVP_PROP_NUM_EXTRA:       pi.num_extra,
-                     })
+                     collection=collection, props=props)
         n += 1
     return n
 

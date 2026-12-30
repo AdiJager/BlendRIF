@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-30
+
+### Added
+
+- **PLACHIER hierarchy extras.** Hierarchy empties now carry their
+  `PLHISEQU` animation-sequence fields and timed sounds
+  (`avp_hier_seq_*`), the hierarchy's `INDSOUND` properties, and its
+  `AVPSTRAT` strategy properties when present.
+
 ## [1.8.0] - 2026-12-30
 
 ### Added

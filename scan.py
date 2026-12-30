@@ -63,9 +63,10 @@ from .parsers.markers import (
     parse_avpgenex,
     parse_avpgenex_altlocat, parse_envacous, parse_envpalet, parse_envtxlit,
     parse_glogendc, parse_gmodhead, parse_indsound, parse_modacous,
-    parse_pargendata, parse_plachidt, parse_rantexid, parse_setpalst,
-    parse_sounddir, parse_tltconfg,
+    parse_pargendata, parse_plachidt, parse_plhisequ, parse_rantexid,
+    parse_setpalst, parse_sounddir, parse_tltconfg,
 )
+from .parsers.markers import HierarchyExtra
 from .parsers.shapes import parse_shpcentr
 from .parsers.waypoints import parse_waypoint, split_alien_waypoints
 from .parsers.fragments import (
@@ -205,6 +206,9 @@ class ScanResult:
     generator_altlocs: dict = field(default_factory=dict)  # gen name -> AltLocat
     particle_generators: list = field(default_factory=list)  # list[ParticleGenerator]
     decals: list = field(default_factory=list)              # list[Decal] (AVPDECAL)
+    # PLACHIER group index (into placed) -> HierarchyExtra: sequences,
+    # first INDSOUND and AVPSTRAT strategy of that hierarchy.
+    hier_extras: dict = field(default_factory=dict)         # int -> HierarchyExtra
     # Virtual objects (SPECLOBJ > VIOBJECT) with their strategies.
     virtual_objects: list = field(default_factory=list)  # list[VirtualObject]
     # Multi-map, one entry per unique shape_id, each holding every
@@ -458,10 +462,33 @@ class RifScanner:
                                   lambda ids: Chunk.PLACHIDT in ids,
                                   resync_max=resync_max)
 
-        for p in scan.placed:
+        for _gi, p in enumerate(scan.placed):
             dt = p.get(Chunk.PLACHIDT, [])
             if not dt:
                 continue
+            # Non-position children of the PLACHIER group (sequences,
+            # sound, strategy) go to hier_extras keyed by group index.
+            _seqs = tuple(
+                s for s in (parse_plhisequ(x)
+                            for x in p.get(Chunk.PLHISEQU) or [])
+                if s is not None)
+            _snd = next(
+                (s for s in (parse_indsound(x)
+                             for x in p.get(Chunk.INDSOUND) or [])
+                 if s is not None), None)
+            _strat = None
+            _strat_id = None
+            _strat_payloads = p.get(Chunk.AVPSTRAT) or []
+            if _strat_payloads:
+                _strat_id, _iot = parse_avpstrat(_strat_payloads[0])
+                _strat = parse_strategy_placed(_strat_payloads[0])
+                if _strat is None:
+                    _strat = parse_strategy_switch(_strat_payloads[0])
+            if _seqs or _snd is not None or _strat is not None \
+                    or _strat_id is not None:
+                scan.hier_extras[_gi] = HierarchyExtra(
+                    sequences=_seqs, sound=_snd, strategy=_strat,
+                    strategy_id=_strat_id)
             pi = parse_plachidt(dt[0])
             if not pi:
                 continue
