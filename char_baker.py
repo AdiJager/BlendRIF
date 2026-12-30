@@ -82,6 +82,7 @@ from .parsers.char_anim import (
     AnimFrame, AnimSequence,
     HIER_FLAG_DELTA_FRAME, SEQ_FLAG_NO_INTERPOLATION,
 )
+from .props import AVP_PROP_SEQUENCE_LOOPS, AVP_PROP_SEQUENCE_TIME
 
 
 _R_AXIS_MAT3 = Matrix.Rotation(-math.pi / 2.0, 3, 'X')
@@ -242,6 +243,9 @@ def bake_character_nla(scan, cols, scale: float, fps: int = 30,
     seq_key_order: list[tuple[int, int]] = []
     seen_keys: set[tuple[int, int]] = set()
     max_time_by_key: dict[tuple[int, int], int] = {}
+    # Where the last key of any bone starts: 0 in a pose that stands still.
+    last_start: dict[tuple[int, int], int] = {}
+    moving_keys: set[tuple[int, int]] = set()
     for bone in scan.char_bones:
         if bone.anim is None:
             continue
@@ -250,6 +254,11 @@ def bake_character_nla(scan, cols, scale: float, fps: int = 30,
             if key not in seen_keys:
                 seen_keys.add(key)
                 seq_key_order.append(key)
+            if seq.frames:
+                last_start[key] = max(last_start.get(key, 0),
+                                      seq.frames[-1].at_frame_no)
+            if len(seq.frames) > 1:
+                moving_keys.add(key)
             st = max(0, int(seq.sequence_time))
             if st > max_time_by_key.get(key, 0):
                 max_time_by_key[key] = st
@@ -277,7 +286,12 @@ def bake_character_nla(scan, cols, scale: float, fps: int = 30,
             if key not in allowed_keys:
                 continue
             canonical_ms = max_time_by_key.get(key)
-            seq = replace(seq, frames=_close_loop(seq.frames))
+            frames = _close_loop(seq.frames)
+            if frames and key not in moving_keys and canonical_ms:
+                # A pose that stands still for a time lasts that long.
+                frames.append(replace(frames[-1],
+                                      at_frame_no=WHOLE_SEQUENCE))
+            seq = replace(seq, frames=frames)
             frame_nos = _sequence_frame_numbers(seq, fps, canonical_ms)
             frame_data: list[tuple[float, Matrix]] = []
             for f, fno in zip(seq.frames, frame_nos):
@@ -303,7 +317,7 @@ def bake_character_nla(scan, cols, scale: float, fps: int = 30,
     for key in seq_key_order:
         for by_key in bone_frames.values():
             entry = by_key.get(key)
-            if entry is not None and len(entry[1]) > 1:
+            if entry is not None and key in moving_keys:
                 default_key = key
                 break
         if default_key is not None:
@@ -356,6 +370,8 @@ def bake_character_nla(scan, cols, scale: float, fps: int = 30,
 
             action = bpy.data.actions.new(f"{obj.name}.{seq.label()}")
             action.use_fake_user = True
+            action[AVP_PROP_SEQUENCE_TIME] = seq.sequence_time
+            action[AVP_PROP_SEQUENCE_LOOPS] = 0 < last_start[key] < HOLD_START
             anim.action = action
 
             prev_rot = None

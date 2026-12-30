@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Length and loop of a character sequence.** Every action carries the
+  length its sequence has in the file, in milliseconds
+  (`avp_sequence_time`, 0 means that the game decides), and whether the
+  game plays it round and round (`avp_sequence_loops`) or holds its last
+  pose. A single pose with a length lasts that long.
+
 ### Fixed
 
 - **Baked rotations take the short way round.** Two neighbouring keys could
