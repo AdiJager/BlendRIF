@@ -49,6 +49,9 @@ interpolation is needed - Blender does it for us.
 Frame timing: Object_Animation_Frame.at_frame_no is the moment of a key
 as a share of the sequence, 65536 being AnimSequence.sequence_time (ms).
 Keys are placed there exactly, so most stand between two Blender frames.
+A sequence whose last key is at 65530 or later holds that pose. Any other
+goes round: the game moves on from its last key to the first, so the
+first pose is keyed again at the end.
 AvP's native animation tick is 60 Hz, so animation_fps=60 by default
 in the operator and scene.render.fps is synced to match - without it
 Blender plays the baked strips at 24/30 fps and the creature moves at
@@ -69,6 +72,7 @@ handles both.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import bpy
 from mathutils import Matrix, Quaternion, Vector
@@ -85,6 +89,9 @@ _R_AXIS_QUAT = _R_AXIS_MAT3.to_quaternion()
 
 # at_frame_no at the end of a sequence.
 WHOLE_SEQUENCE = 65536
+# From here on the last key is held (Projload.cpp: a last frame no longer
+# than 6 does not loop).
+HOLD_START = 65530
 
 
 def _iter_action_fcurves(action):
@@ -170,14 +177,30 @@ def _sequence_frame_numbers(seq: AnimSequence, fps: int,
     if canonical_time_ms is None:
         canonical_time_ms = seq.sequence_time
     total_frames = _sequence_length(canonical_time_ms, fps)
-    times = [f.at_frame_no for f in seq.frames]
-    if (times[0] < 0 or times[-1] > WHOLE_SEQUENCE
-            or any(b <= a for a, b in zip(times, times[1:]))):
+    if not _times_rise(seq.frames):
         log.warning(f"  seq{seq.sequence_number}_sub"
                     f"{seq.sub_sequence_number}: key times out of order, "
                     f"spread evenly")
         return [1 + i * total_frames / (n - 1) for i in range(n)]
+    times = [f.at_frame_no for f in seq.frames]
+    if times[-1] >= HOLD_START:
+        times[-1] = WHOLE_SEQUENCE
     return [1 + at * total_frames / WHOLE_SEQUENCE for at in times]
+
+
+def _times_rise(frames) -> bool:
+    """True when every key starts after the one before it."""
+    times = [f.at_frame_no for f in frames]
+    return (times[0] >= 0 and times[-1] <= WHOLE_SEQUENCE
+            and all(a < b for a, b in zip(times, times[1:])))
+
+
+def _close_loop(frames) -> list:
+    """Return `frames`, with the first pose at the end if they go round."""
+    if (len(frames) < 2 or not _times_rise(frames)
+            or frames[-1].at_frame_no >= HOLD_START):
+        return list(frames)
+    return [*frames, replace(frames[0], at_frame_no=WHOLE_SEQUENCE)]
 
 
 def _sequence_length(time_ms: int, fps: int) -> float:
@@ -254,6 +277,7 @@ def bake_character_nla(scan, cols, scale: float, fps: int = 30,
             if key not in allowed_keys:
                 continue
             canonical_ms = max_time_by_key.get(key)
+            seq = replace(seq, frames=_close_loop(seq.frames))
             frame_nos = _sequence_frame_numbers(seq, fps, canonical_ms)
             frame_data: list[tuple[float, Matrix]] = []
             for f, fno in zip(seq.frames, frame_nos):

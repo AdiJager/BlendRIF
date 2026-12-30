@@ -18,28 +18,26 @@ covered so the compositing math stays locked in independently of the
 operator. The NLA strip setup (track.new / strips.new) is a thin,
 well-documented Blender-API shim and is not exercised here.
 
-AnimFrame / AnimSequence are duck-typed with SimpleNamespace: the
-helpers under test only read attributes (frames, sequence_time,
-transform, orientation, flags), so coupling to the parser's dataclass
-constructor would add noise without adding coverage. If the real
-dataclasses gain meaningful behaviour these tests need to change; for
-now they pin the *math*, not the container.
+AnimFrame and AnimSequence are the parser's own dataclasses, because
+closing a loop makes copies of them.
 """
 
 from __future__ import annotations
 
-import types
 import unittest
 
 import bpy
 from mathutils import Matrix
 
 from avp_rif_importer.char_baker import (
+    WHOLE_SEQUENCE,
+    _close_loop,
     _frame_local_matrix,
     _iter_action_fcurves,
     _rest_world_matrix,
     _sequence_frame_numbers,
 )
+from avp_rif_importer.parsers.char_anim import AnimFrame, AnimSequence
 
 
 # --------------------------------------------------------------- helpers
@@ -48,8 +46,8 @@ def _frame(orientation=(0.0, 0.0, 0.0, 1.0),
            transform=(0.0, 0.0, 0.0),
            at_frame_no=-1,
            flags=0):
-    """Duck-typed AnimFrame: helpers read .orientation/.transform."""
-    return types.SimpleNamespace(
+    """AnimFrame with only what a test needs."""
+    return AnimFrame(
         orientation=orientation,
         transform=transform,
         at_frame_no=at_frame_no,
@@ -59,9 +57,9 @@ def _frame(orientation=(0.0, 0.0, 0.0, 1.0),
 
 def _seq(frames, sequence_number=0, sub_sequence_number=0,
          sequence_time=1000):
-    """Duck-typed AnimSequence: _sequence_frame_numbers reads
-    .frames and .sequence_time only."""
-    return types.SimpleNamespace(
+    """AnimSequence with only what a test needs."""
+    return AnimSequence(
+        num_frames=len(frames),
         frames=frames,
         sequence_number=sequence_number,
         sub_sequence_number=sub_sequence_number,
@@ -120,6 +118,28 @@ class TestSequenceFrameNumbers(unittest.TestCase):
         self.assertEqual(
             self._numbers([0, 32768], 30, 500, canonical_time_ms=None),
             [1, 8.5])
+
+    def test_a_held_pose_ends_the_sequence(self):
+        # Shipped sequences that hold their last pose have it at 65530 to
+        # 65535, a moment before the end.
+        self.assertEqual(self._numbers([0, 32768, 65535], 60), [1, 31, 61])
+        self.assertEqual(self._numbers([0, 65530], 60), [1, 61])
+
+    def test_a_loop_runs_back_to_its_first_pose(self):
+        # The jaw again: from 58254 on the game moves on to the first key.
+        frames = [_frame(transform=(x, 0, 0), at_frame_no=t) for x, t in
+                  enumerate([0, 7281, 14563, 21845, 58254])]
+        closed = _close_loop(frames)
+        self.assertEqual(len(closed), 6)
+        self.assertEqual(closed[-1].at_frame_no, WHOLE_SEQUENCE)
+        self.assertEqual(closed[-1].transform, (0, 0, 0))
+        self.assertEqual(self._numbers([f.at_frame_no for f in closed],
+                                       60)[-1], 61)
+
+    def test_what_holds_or_stands_still_is_not_closed(self):
+        for times in ([0], [0, 65530], [-1, -1], [0, 200, 100]):
+            frames = [_frame(at_frame_no=t) for t in times]
+            self.assertEqual(_close_loop(frames), frames)
 
     def test_times_out_of_order_are_spread_evenly(self):
         # No shipped file has such times; the keys still get a place.

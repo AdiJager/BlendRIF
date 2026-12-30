@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the jaw closed later than it hurt. A sequence of length 0, which leaves
   the length to the game, lasts one second instead of a frame per key.
 
+- **Looping sequences run back to their start.** The game moves on from
+  the last key of a loop to the first, and that part was missing: the
+  animation jumped. Loops now end on their first pose, and sequences that
+  hold their last pose end on it. In the shipped files 769 of 1011
+  sequences loop.
+
 ## [1.8.4] - 2026-12-30
 
 ### Added
