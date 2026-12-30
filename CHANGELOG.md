@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.7] - 2026-12-30
+
+### Added
+
+- **Level name property.** The level's own name (`RIFFNAME`) is exposed
+  as `avp_env_level_name` on the main level collection. The game derives
+  the ids of its objects from it. Files without one get no property.
+
 ## [1.8.6] - 2026-12-30
 
 ### Added

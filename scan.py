@@ -319,6 +319,9 @@ class RifScanner:
         level = _find_level_name(decoded, resync_max)
         if level is not None:
             scan.level_name = level
+            # The game derives object ids from this name, so it is kept as
+            # written, and only when the file really has one.
+            scan.environment_props["avp_env_level_name"] = level
             log.info(f"Level: {level}")
         elif self.fallback_level_name:
             scan.level_name = self.fallback_level_name
