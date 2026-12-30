@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.8] - 2026-12-30
+
+### Added
+
+- **Polygon flags on the faces.** Meshes carry the flags of each
+  `SHPPOLYS` polygon (not drawn, unlit, transparent, two-sided, light
+  corona and the rest) as the face attribute `avp_poly_flags`. Both
+  triangles of a 4-corner polygon have its flags. Materials do not use
+  them yet.
+
 ## [1.8.7] - 2026-12-30
 
 ### Added

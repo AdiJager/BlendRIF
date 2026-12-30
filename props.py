@@ -145,6 +145,9 @@ AVP_PROP_CENTRE_RADIUS   = "avp_centre_radius"
 AVP_PROP_POLY_ORIG_VERTS = "avp_poly_original_verts"
 AVP_PROP_POLY_CHANGES    = "avp_poly_changes"
 AVP_PROP_SHBMPNAM_COUNT  = "avp_shmpnam_count"
+# Mesh face attribute, not a custom property: the polygon's flags as in the
+# file (iflag_*, shape.h). Signed 32-bit, so bit 31 reads as negative.
+AVP_ATTR_POLY_FLAGS      = "avp_poly_flags"
 # Level-environment props on the main collection are built by scan.py
 # as f"avp_env_<chunk>_<field>" (see AVP_PROP_ENV_PREFIX).
 AVP_PROP_ENV_PREFIX      = "avp_env"
