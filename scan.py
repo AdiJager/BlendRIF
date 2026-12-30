@@ -64,7 +64,7 @@ from .parsers.markers import (
     parse_avpgenex_altlocat, parse_envacous, parse_envpalet, parse_envtxlit,
     parse_glogendc, parse_gmodhead, parse_indsound, parse_modacous,
     parse_pargendata, parse_plachidt, parse_plhisequ, parse_rantexid,
-    parse_setpalst, parse_sounddir, parse_tltconfg,
+    parse_setpalst, parse_sounddir, parse_soundnam, parse_tltconfg,
 )
 from .parsers.markers import HierarchyExtra
 from .parsers.shapes import parse_shpcentr
@@ -209,6 +209,8 @@ class ScanResult:
     # PLACHIER group index (into placed) -> HierarchyExtra: sequences,
     # first INDSOUND and AVPSTRAT strategy of that hierarchy.
     hier_extras: dict = field(default_factory=dict)         # int -> HierarchyExtra
+    # Sound name -> ALTLOCAT extra data (SOUNDEXD > SOUNDNAM), first wins.
+    sound_extras: dict = field(default_factory=dict)        # str -> AltLocat|None
     # Virtual objects (SPECLOBJ > VIOBJECT) with their strategies.
     virtual_objects: list = field(default_factory=list)  # list[VirtualObject]
     # Multi-map, one entry per unique shape_id, each holding every
@@ -533,6 +535,16 @@ class RifScanner:
                     parsed_decals = parse_avpdecal(cdata)
                     if parsed_decals:
                         scan.decals.extend(parsed_decals)
+                elif cid == Chunk.SOUNDEXD:
+                    sx_name = None
+                    sx_alt = None
+                    for scid, scdata in parse_chunks(cdata, quiet=True) or []:
+                        if scid == Chunk.SOUNDNAM:
+                            sx_name = parse_soundnam(scdata)
+                        elif scid == Chunk.ALTLOCAT:
+                            sx_alt = parse_altlocat(scdata)
+                    if sx_name and sx_name not in scan.sound_extras:
+                        scan.sound_extras[sx_name] = sx_alt
                 elif cid == Chunk.AVPGENEX:
                     gname, settings = parse_avpgenex(cdata)
                     if gname and settings is not None \

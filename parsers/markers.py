@@ -901,6 +901,13 @@ def parse_avpdecal(data: bytes) -> list[Decal] | None:
     return out
 
 
+def parse_soundnam(data: bytes) -> str:
+    """SOUNDNAM payload: NUL-terminated sound name (SNDCHUNK.CPP:220)."""
+    end = data.find(b"\x00")
+    raw = data if end < 0 else data[:end]
+    return raw.decode("latin-1")
+
+
 def parse_setpalst(data: bytes) -> SetPalSt | None:
     if len(data) < 20:
         return None

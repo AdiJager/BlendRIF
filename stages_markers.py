@@ -93,7 +93,8 @@ def run_stage_markers(cfg: StageMarkersConfig, scan, counters, base, cols):
         log.info(f"  AVPGENER: {counters.gen}")
     if cfg.import_soundob2 and scan.sound_list:
         counters.snd = create_sound_empties(
-            scan.sound_list, base, cfg.scale, cols["sounds"])
+            scan.sound_list, base, cfg.scale, cols["sounds"],
+            extras=getattr(scan, "sound_extras", None))
         log.info(f"  SOUNDOB2: {counters.snd}")
     if cfg.import_avpstart and scan.pstart_list:
         counters.ps = create_avpstart_empties(

@@ -28,6 +28,8 @@ from .props import (
     AVP_PROP_HIERARCHY_INDEX, AVP_PROP_ID,
     AVP_PROP_GENER_TYPE, AVP_PROP_FLAGS,
     AVP_PROP_SND_NAME, AVP_PROP_WAV_NAME,
+    AVP_PROP_SND_EXTRA_PRESENT, AVP_PROP_SND_EXTRA_GROUP,
+    AVP_PROP_SND_EXTRA_COUNT,
     AVP_PROP_INNER_RANGE, AVP_PROP_OUTER_RANGE,
     AVP_PROP_MAX_VOLUME, AVP_PROP_PITCH, AVP_PROP_PROBABILITY,
     AVP_PROP_MODULE_ID, AVP_PROP_NUM_POINTS,
@@ -279,8 +281,12 @@ def create_avpgener_empties(generators, base, scale, collection,
     return n
 
 
-def create_sound_empties(sounds, base, scale, collection) -> int:
-    """Create one sphere empty per SOUNDOB2 record; returns the count created."""
+def create_sound_empties(sounds, base, scale, collection, extras=None) -> int:
+    """Create one sphere empty per SOUNDOB2 record; returns the count created.
+
+    `extras` maps sound names to SOUNDEXD ALTLOCAT data (scan.sound_extras);
+    matched empties gain avp_soundexd_* props (ALTLOCAT-empties for this
+    context are intentionally not created)."""
     n = 0
     for s in sounds:
         p = parse_soundob2(s)
@@ -288,19 +294,26 @@ def create_sound_empties(sounds, base, scale, collection) -> int:
             continue
         loc = world_pos(p.position, scale)
         obj_name = _safe_name(base, "snd", p.snd_name, n)
+        props = {
+            AVP_PROP_TYPE:        AVP_TYPE_SOUND,
+            AVP_PROP_SND_NAME:    p.snd_name,
+            AVP_PROP_WAV_NAME:    p.wav_name,
+            AVP_PROP_INNER_RANGE: p.inner,
+            AVP_PROP_OUTER_RANGE: p.outer,
+            AVP_PROP_MAX_VOLUME:  p.max_volume,
+            AVP_PROP_PITCH:       p.pitch,
+            AVP_PROP_FLAGS:       f"0x{p.flags:08x}",
+            AVP_PROP_PROBABILITY: p.probability,
+        }
+        if extras and p.snd_name in extras:
+            props[AVP_PROP_SND_EXTRA_PRESENT] = True
+            alt = extras[p.snd_name]
+            if alt is not None:
+                props[AVP_PROP_SND_EXTRA_GROUP] = alt.group
+                props[AVP_PROP_SND_EXTRA_COUNT] = len(alt.locations)
         create_empty(obj_name, loc, None, display='SPHERE',
                      size=0.3 * max(scale, 0.1), collection=collection,
-                     props={
-                         AVP_PROP_TYPE:        AVP_TYPE_SOUND,
-                         AVP_PROP_SND_NAME:    p.snd_name,
-                         AVP_PROP_WAV_NAME:    p.wav_name,
-                         AVP_PROP_INNER_RANGE: p.inner,
-                         AVP_PROP_OUTER_RANGE: p.outer,
-                         AVP_PROP_MAX_VOLUME:  p.max_volume,
-                         AVP_PROP_PITCH:       p.pitch,
-                         AVP_PROP_FLAGS:       f"0x{p.flags:08x}",
-                         AVP_PROP_PROBABILITY: p.probability,
-                     })
+                     props=props)
         n += 1
     return n
 

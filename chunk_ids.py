@@ -123,6 +123,8 @@ class Chunk:
     GMODHEAD  = "GMODHEAD"    # game-mode header (GAMEMODE child)
     SETPALST  = "SETPALST"    # preset palette store header (GAMEMODE child)
     AVPDECAL  = "AVPDECAL"    # pre-placed decals (SPECLOBJ child)
+    SOUNDEXD  = "SOUNDEXD"    # sound-object extra data (SPECLOBJ child)
+    SOUNDNAM  = "SOUNDNAM"    # extra-data sound name (SOUNDEXD child)
 
     # --- lights / animation -------------------------------------------
     LIGHTSET  = "LIGHTSET"

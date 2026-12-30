@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-30
+
+### Added
+
+- **SOUNDEXD sound extras.** Sound empties matched by name to a
+  `SOUNDEXD` record gain `avp_soundexd_*` presence and ALTLOCAT
+  group/count properties. (ALTLOCAT empties for this context remain
+  deferred.)
+
 ## [1.8.1] - 2026-12-30
 
 ### Added
