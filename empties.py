@@ -785,7 +785,8 @@ OBJECTIVE_TYPES = (TextMessage, MissionObjective, SelfDestruct)
 
 
 def create_altloc_objects(scan, base, scale, collection) -> int:
-    """One empty per ALTLOCAT location (placements and generators).
+    """One empty per ALTLOCAT location (placements, generators,
+    particle generators and SOUNDEXD sound extras).
 
     Positions are absolute AvP world coordinates (the game teleports
     objects to position*local_scale, Objsetup.cpp:567-576), so they
@@ -820,6 +821,9 @@ def create_altloc_objects(scan, base, scale, collection) -> int:
     for pg in getattr(scan, "particle_generators", []):
         if pg.altloc is not None:
             _emit(pg.data.name, -1, pg.altloc, "particle")
+    for snd_name, alt in sorted(getattr(scan, "sound_extras", {}).items()):
+        if alt is not None:
+            _emit(snd_name, -1, alt, "sound")
     return n
 
 

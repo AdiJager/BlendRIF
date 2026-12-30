@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.3] - 2026-12-30
+
+### Added
+
+- **SOUNDEXD alt-location empties.** ALTLOCAT locations from sound
+  extra data (`SOUNDEXD`) are now imported as empties together with
+  the other ALTLOCAT contexts (Import Alt. Locations).
+
 ## [1.8.2] - 2026-12-30
 
 ### Added

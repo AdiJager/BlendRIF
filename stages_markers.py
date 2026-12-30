@@ -136,7 +136,9 @@ def run_stage_virtual(cfg: StageVirtualConfig, scan, counters, base, cols):
                   if isinstance(v.strategy, OBJECTIVE_TYPES)]
     n_altlocs = (sum(len(a.locations) for a in scan.altlocat_info.values())
                  + sum(len(a.locations)
-                       for a in scan.generator_altlocs.values()))
+                       for a in scan.generator_altlocs.values())
+                 + sum(len(a.locations) for a in getattr(
+                     scan, "sound_extras", {}).values() if a is not None))
     if not switches and not killzones and not objectives and not n_altlocs \
             and not scan.particle_generators:
         return
