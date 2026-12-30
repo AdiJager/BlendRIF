@@ -83,6 +83,9 @@ AVP_PROP_MAX_VOLUME        = "avp_max_volume"
 AVP_PROP_PITCH             = "avp_pitch"
 AVP_PROP_PROBABILITY       = "avp_probability"
 AVP_PROP_MODULE_ID         = "avp_module_id"
+# On a player start whose arrow faces the way the player does. Up to 1.8.9 it
+# was turned the other way round and had no such property.
+AVP_PROP_FORWARD_FROM_ROW  = "avp_forward_from_row"
 AVP_PROP_MODULE_INDEX      = "avp_module_index"
 AVP_PROP_POINT_FLAGS       = "avp_point_flags"
 AVP_PROP_NUM_POINTS        = "avp_num_points"

@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.10] - 2026-12-30
+
+### Fixed
+
+- **The player start faces the right way.** Its arrow was turned the other
+  way round: a start that looks left in the game looked right in Blender.
+  Arrows that are right carry the property `avp_forward_from_row`, so an
+  exporter can tell them from the arrows in scenes saved earlier.
+
 ## [1.8.9] - 2026-12-30
 
 ### Fixed
