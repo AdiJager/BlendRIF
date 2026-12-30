@@ -59,8 +59,11 @@ from .parsers.shapes import (
 from .parsers.lights import parse_plobjlit
 from .parsers.level_track import parse_traksoun
 from .parsers.markers import (
-    parse_altlocat, parse_avpgenex, parse_avpgenex_altlocat,
-    parse_indsound, parse_modacous, parse_pargendata, parse_plachidt,
+    parse_altlocat, parse_ambience, parse_avpenvir, parse_avpgenex,
+    parse_avpgenex_altlocat, parse_envacous, parse_envpalet, parse_envtxlit,
+    parse_glogendc, parse_gmodhead, parse_indsound, parse_modacous,
+    parse_pargendata, parse_plachidt, parse_rantexid, parse_setpalst,
+    parse_sounddir, parse_tltconfg,
 )
 from .parsers.shapes import parse_shpcentr
 from .parsers.waypoints import parse_waypoint, split_alien_waypoints
@@ -191,6 +194,9 @@ class ScanResult:
     shape_centres: list = field(default_factory=list)   # per shape: ShapeCentre|None
     shape_pcinfo: list = field(default_factory=list)    # per shape: PolyChangeInfo|None
     shmpnam_entries: list = field(default_factory=list)  # list[ExternalShapeBmps]
+    # Flattened level-environment props for the main collection
+    # (avp_env_<chunk>_<field> -> value); first occurrence per chunk.
+    environment_props: dict = field(default_factory=dict)
     modacous_info: dict = field(default_factory=dict)   # placement -> ModuleAcoustics
     aimod_master: set = field(default_factory=set)      # placements with AIMODMAS
     aimod_slave: dict = field(default_factory=dict)     # placement -> master index
@@ -511,6 +517,114 @@ class RifScanner:
                  f"CAMORIGN: {len(scan.camorign_list)}, "
                  f"AVPPATH2: {len(scan.path_list)}, "
                  f"VIOBJECT: {len(scan.virtual_objects)}")
+        self._collect_environment_props(decoded, scan, resync_max)
+
+    def _collect_environment_props(self, decoded, scan, resync_max):
+        """Flatten the level-environment singletons (first occurrence
+        per chunk) into ``scan.environment_props`` with keys
+        ``avp_env_<chunk>_<field>`` for the main collection."""
+        props = scan.environment_props
+
+        def first(cid):
+            found = find_all_chunks(decoded, cid, max_depth=8,
+                                    resync_max=resync_max)
+            return found[0] if found else None
+
+        payload = first(Chunk.AMBIENCE)
+        if payload is not None:
+            v = parse_ambience(payload)
+            if v is not None:
+                props["avp_env_ambience_value"] = v
+        payload = first(Chunk.SOUNDDIR)
+        if payload is not None:
+            props["avp_env_sounddir_directory"] = parse_sounddir(payload)
+        payload = first(Chunk.AVPENVIR)
+        if payload is not None:
+            e = parse_avpenvir(payload)
+            if e is not None:
+                props["avp_env_avpenvir_data_size"] = e.data_size
+                props["avp_env_avpenvir_sky_red"] = e.sky_red
+                props["avp_env_avpenvir_sky_green"] = e.sky_green
+                props["avp_env_avpenvir_sky_blue"] = e.sky_blue
+                props["avp_env_avpenvir_predator_pistol"] = e.predator_pistol
+                props["avp_env_avpenvir_predator_plasmacaster"] = e.predator_plasmacaster
+                props["avp_env_avpenvir_predator_disc"] = e.predator_disc
+                props["avp_env_avpenvir_predator_medicomp"] = e.predator_medicomp
+                props["avp_env_avpenvir_predator_grappling_hook"] = e.predator_grappling_hook
+                props["avp_env_avpenvir_predator_num_spears"] = e.predator_num_spears
+                props["avp_env_avpenvir_marine_jetpack"] = e.marine_jetpack
+                props["avp_env_avpenvir_stars_in_sky"] = e.stars_in_sky
+                props["avp_env_avpenvir_spare_bits"] = e.spare_bits
+        payload = first(Chunk.GLOGENDC)
+        if payload is not None:
+            g = parse_glogendc(payload)
+            if g is not None:
+                props["avp_env_glogendc_enemy_generated"] = g.enemy_generated
+                props["avp_env_glogendc_max_npcs"] = g.max_npcs
+                props["avp_env_glogendc_npcs_per_minute"] = g.npcs_per_minute
+                props["avp_env_glogendc_npc_acceleration"] = g.npc_acceleration
+                props["avp_env_glogendc_hive_state_change_time"] = g.hive_state_change_time
+                props["avp_env_glogendc_spare1"] = g.spare1
+                props["avp_env_glogendc_spare2"] = g.spare2
+        payload = first(Chunk.ENVACOUS)
+        if payload is not None:
+            a = parse_envacous(payload)
+            if a is not None:
+                props["avp_env_envacous_env_index"] = a.env_index
+                props["avp_env_envacous_reverb"] = a.reverb
+                props["avp_env_envacous_spare"] = a.spare
+        payload = first(Chunk.RANTEXID)
+        if payload is not None:
+            r = parse_rantexid(payload)
+            if r is not None:
+                props["avp_env_rantexid_name"] = r.name
+                props["avp_env_rantexid_types"] = tuple(r.types)
+                props["avp_env_rantexid_spare1"] = r.spare1
+                props["avp_env_rantexid_spare2"] = r.spare2
+        payload = first(Chunk.ENVPALET)
+        if payload is not None:
+            p = parse_envpalet(payload)
+            if p is not None:
+                props["avp_env_envpalet_width"] = p.width
+                props["avp_env_envpalet_flags"] = p.flags
+        payload = first(Chunk.ENVTXLIT)
+        if payload is not None:
+            t = parse_envtxlit(payload)
+            if t is not None:
+                props["avp_env_envtxlit_width"] = t.width
+                props["avp_env_envtxlit_num_levels"] = t.num_levels
+                props["avp_env_envtxlit_flags"] = t.flags
+                if t.filename is not None:
+                    props["avp_env_envtxlit_filename"] = t.filename
+        payload = first(Chunk.TLTCONFG)
+        if payload is not None:
+            t = parse_tltconfg(payload)
+            if t is not None:
+                props["avp_env_tltconfg_num_shades_white"] = t.num_shades_white
+                props["avp_env_tltconfg_table_size"] = t.table_size
+                props["avp_env_tltconfg_flags"] = t.flags
+                props["avp_env_tltconfg_palette_size"] = t.palette_size
+                props["avp_env_tltconfg_srcrifname"] = t.srcrifname
+                props["avp_env_tltconfg_block_count"] = t.block_count
+        payload = first(Chunk.GMODHEAD)
+        if payload is not None:
+            h = parse_gmodhead(payload)
+            if h is not None:
+                props["avp_env_gmodhead_flags"] = h.flags
+                props["avp_env_gmodhead_version"] = h.version_num
+                props["avp_env_gmodhead_mode"] = h.mode_identifier
+                props["avp_env_gmodhead_rif_files"] = ",".join(h.rif_files)
+                props["avp_env_gmodhead_rif_file_count"] = len(h.rif_files)
+        payload = first(Chunk.SETPALST)
+        if payload is not None:
+            s = parse_setpalst(payload)
+            if s is not None:
+                props["avp_env_setpalst_version"] = s.version_num
+                props["avp_env_setpalst_flags"] = s.flags
+                props["avp_env_setpalst_rifname"] = s.rifname
+                props["avp_env_setpalst_palette_count"] = s.palette_count
+        if props:
+            log.info(f"Environment props: {len(props)} key(s)")
 
     @staticmethod
     def _parse_particle_generator(payload: bytes) -> ParticleGenerator | None:

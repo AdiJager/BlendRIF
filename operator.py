@@ -448,6 +448,13 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                 _main[f"avp_shbmpnam_{_i}_flags"] = _e.flags
                 _main[f"avp_shbmpnam_{_i}_version"] = _e.version_num
                 _main[f"avp_shbmpnam_{_i}_bitmaps"] = ",".join(_e.bitmaps)
+        if scan.environment_props:
+            _main = cols["__main__"]
+            for _k, _v in scan.environment_props.items():
+                try:
+                    _main[_k] = _v
+                except (TypeError, ValueError):
+                    pass
 
         tex_stats = TextureStats()
         if self.import_materials and discovered.textures:

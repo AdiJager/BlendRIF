@@ -38,6 +38,11 @@ from .markers import (
     parse_camorign, parse_avppath2, parse_genexset, parse_avpgenex,
     parse_modacous, parse_altlocat, parse_aimodsla, parse_avpgenex_altlocat,
     parse_pargendata, parse_indsound,
+    AvpEnvir, GlogEndc, EnvAcous, RantExId, EnvPalet, EnvTxLit, TltConfg,
+    GModHead, SetPalSt,
+    parse_ambience, parse_sounddir, parse_avpenvir, parse_glogendc,
+    parse_envacous, parse_rantexid, parse_envpalet, parse_envtxlit,
+    parse_tltconfg, parse_gmodhead, parse_setpalst,
 )
 from .waypoints import (
     WaypointLink, Waypoint, ModuleWaypoints,
@@ -91,6 +96,11 @@ __all__ = [
     "parse_camorign", "parse_avppath2", "parse_genexset", "parse_avpgenex",
     "parse_modacous", "parse_altlocat", "parse_aimodsla",
     "parse_avpgenex_altlocat", "parse_pargendata", "parse_indsound",
+    "AvpEnvir", "GlogEndc", "EnvAcous", "RantExId", "EnvPalet", "EnvTxLit",
+    "TltConfg", "GModHead", "SetPalSt",
+    "parse_ambience", "parse_sounddir", "parse_avpenvir", "parse_glogendc",
+    "parse_envacous", "parse_rantexid", "parse_envpalet", "parse_envtxlit",
+    "parse_tltconfg", "parse_gmodhead", "parse_setpalst",
     # waypoints
     "WaypointLink", "Waypoint", "ModuleWaypoints",
     "parse_waypoint", "first_ground_index", "split_alien_waypoints",

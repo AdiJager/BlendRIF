@@ -543,3 +543,263 @@ def parse_avppath2(data: bytes) -> AvpPath2 | None:
     except (struct.error, IndexError) as e:
         log.warning(f"parse_avppath2: {type(e).__name__}: {e}")
         return None
+
+
+# ---------------------------------------------------------------------------
+# Level-environment singletons (REBENVDT children unless noted). The
+# importer records them as custom properties on the main level
+# collection (see scan.environment_props). Layouts confirmed against
+# the game sources named per parser; bulk binary tables that follow
+# the simple headers (palette RGB data, TLT tables, preset palette
+# entries) are deliberately not copied into props.
+# ---------------------------------------------------------------------------
+
+def parse_ambience(data: bytes) -> int | None:
+    """AMBIENCE payload: single int32 ambience value (LTCHUNK.HPP:223)."""
+    if len(data) < 4:
+        return None
+    return struct.unpack_from("<i", data, 0)[0]
+
+
+def parse_sounddir(data: bytes) -> str:
+    """SOUNDDIR payload: NUL-terminated sound directory (ENVCHUNK.CPP:217)."""
+    end = data.find(b"\x00")
+    raw = data if end < 0 else data[:end]
+    return raw.decode("latin-1")
+
+
+@dataclass
+class AvpEnvir:
+    """AVPENVIR settings (AVPCHUNK.HPP:256-280)."""
+    data_size: int = 0
+    sky_red: int = 200
+    sky_green: int = 200
+    sky_blue: int = 200
+    predator_pistol: int = 1
+    predator_plasmacaster: int = 1
+    predator_disc: int = 1
+    predator_medicomp: int = 1
+    predator_grappling_hook: int = 0
+    predator_num_spears: int = 30
+    marine_jetpack: int = 0
+    stars_in_sky: int = 0
+    spare_bits: int = 0
+
+
+def parse_avpenvir(data: bytes) -> AvpEnvir | None:
+    """Parse an AVPENVIR payload. Short payloads keep the runtime
+    constructor defaults for the missing tail (AVPCHUNK.CPP:621-638):
+    sky below 16 bytes, loadout bitfield/spears below 24 bytes."""
+    if len(data) < 4:
+        return None
+    out = AvpEnvir(data_size=struct.unpack_from("<i", data, 0)[0])
+    if len(data) >= 16:
+        out.sky_red, out.sky_green, out.sky_blue = struct.unpack_from(
+            "<iii", data, 4)
+    if len(data) >= 24:
+        bits = struct.unpack_from("<I", data, 16)[0]
+        out.predator_pistol = bits & 1
+        out.predator_plasmacaster = (bits >> 1) & 1
+        out.predator_disc = (bits >> 2) & 1
+        out.predator_grappling_hook = (bits >> 3) & 1
+        out.predator_medicomp = (bits >> 4) & 1
+        out.marine_jetpack = (bits >> 5) & 1
+        out.stars_in_sky = (bits >> 6) & 1
+        out.spare_bits = bits >> 7
+        out.predator_num_spears = struct.unpack_from("<i", data, 20)[0]
+    return out
+
+
+@dataclass
+class GlogEndc:
+    """GLOGENDC global generator data (AVPCHUNK.CPP:397-416)."""
+    enemy_generated: int = 0
+    max_npcs: int = 0
+    npcs_per_minute: int = 0
+    npc_acceleration: int = 0
+    hive_state_change_time: int = 0
+    spare1: int = 0
+    spare2: int = 0
+
+
+def parse_glogendc(data: bytes) -> GlogEndc | None:
+    """Parse a GLOGENDC payload (7 x int32; trailing spares default 0)."""
+    if len(data) < 20:
+        return None
+    vals = struct.unpack_from("<iiiii", data, 0)
+    spare1 = spare2 = 0
+    if len(data) >= 28:
+        spare1, spare2 = struct.unpack_from("<ii", data, 20)
+    return GlogEndc(*vals, spare1, spare2)
+
+
+@dataclass
+class EnvAcous:
+    """ENVACOUS environment acoustics (ENVCHUNK.CPP:179-187)."""
+    env_index: int
+    reverb: float
+    spare: int = 0
+
+
+def parse_envacous(data: bytes) -> EnvAcous | None:
+    if len(data) < 8:
+        return None
+    env_index, reverb = struct.unpack_from("<if", data, 0)
+    spare = struct.unpack_from("<i", data, 8)[0] if len(data) >= 12 else 0
+    return EnvAcous(env_index=env_index, reverb=reverb, spare=spare)
+
+
+@dataclass
+class RantExId:
+    """RANTEXID random texture ids (ENVCHUNK.CPP:253-268)."""
+    name: str
+    types: tuple[int, ...] = ()
+    spare1: int = 0
+    spare2: int = 0
+
+
+def parse_rantexid(data: bytes) -> RantExId | None:
+    if len(data) < 4:
+        return None
+    try:
+        r = BinaryReader(data)
+        name = r.strz()
+        r.align4()
+        if r.remaining() < 4:
+            return RantExId(name=name)
+        num_types = r.i32()
+        if num_types < 0 or num_types > 4096:
+            return None
+        types = tuple(r.i32() for _ in range(num_types)
+                      if r.remaining() >= 4)
+        spare1 = r.i32() if r.remaining() >= 4 else 0
+        spare2 = r.i32() if r.remaining() >= 4 else 0
+        return RantExId(name=name, types=types, spare1=spare1, spare2=spare2)
+    except (struct.error, IndexError):
+        return None
+
+
+@dataclass
+class EnvPalet:
+    """ENVPALET header (CHUNKPAL.HPP:36-42); RGB pixel data follows."""
+    width: int
+    flags: int
+
+
+def parse_envpalet(data: bytes) -> EnvPalet | None:
+    if len(data) < 8:
+        return None
+    width, flags = struct.unpack_from("<ii", data, 0)
+    return EnvPalet(width=width, flags=flags)
+
+
+@dataclass
+class EnvTxLit:
+    """ENVTXLIT header (CHUNKPAL.CPP:290-312); filename only when the
+    external-file flag (0x1) is set, otherwise a bulk table follows."""
+    width: int
+    num_levels: int
+    flags: int
+    filename: str | None = None
+
+
+def parse_envtxlit(data: bytes) -> EnvTxLit | None:
+    if len(data) < 32:
+        return None
+    width, num_levels = struct.unpack_from("<ii", data, 0)
+    flags = struct.unpack_from("<i", data, 28)[0]
+    filename = None
+    if flags & 0x1:
+        end = data.find(b"\x00", 32)
+        raw = data[32:] if end < 0 else data[32:end]
+        filename = raw.decode("latin-1")
+    return EnvTxLit(width=width, num_levels=num_levels, flags=flags,
+                    filename=filename)
+
+
+@dataclass
+class TltConfg:
+    """TLTCONFG header (CHUNKPAL.CPP:410-441); config blocks follow."""
+    num_shades_white: int
+    table_size: int
+    flags: int
+    palette_size: int
+    srcrifname: str = ""
+    block_count: int = 0
+
+
+def parse_tltconfg(data: bytes) -> TltConfg | None:
+    if len(data) < 28:
+        return None
+    shades, table_size, flags, palette_size = struct.unpack_from(
+        "<IIII", data, 0)
+    try:
+        r = BinaryReader(data, pos=28)
+        srcrifname = r.strz()
+        r.align4()
+        block_count = r.i32() if r.remaining() >= 4 else 0
+    except (struct.error, IndexError):
+        return None
+    return TltConfg(num_shades_white=shades, table_size=table_size,
+                    flags=flags, palette_size=palette_size,
+                    srcrifname=srcrifname,
+                    block_count=block_count if block_count > 0 else 0)
+
+
+@dataclass
+class GModHead:
+    """GMODHEAD game-mode header (CHUNKPAL.CPP:552-585)."""
+    flags: int
+    version_num: int
+    mode_identifier: str
+    rif_files: tuple[str, ...] = ()
+
+
+def parse_gmodhead(data: bytes) -> GModHead | None:
+    # flags(4) + reserved[3](12) + version(4), then mode cstr followed
+    # by consecutive rif-file cstrs terminated by an empty string.
+    if len(data) < 20:
+        return None
+    flags = struct.unpack_from("<i", data, 0)[0]
+    version_num = struct.unpack_from("<i", data, 16)[0]
+    pos = 20
+    strings: list[str] = []
+    while pos < len(data):
+        end = data.find(b"\x00", pos)
+        if end < 0:
+            break
+        s = data[pos:end].decode("latin-1")
+        pos = end + 1
+        if not s:
+            break
+        strings.append(s)
+    if not strings:
+        return GModHead(flags=flags, version_num=version_num,
+                        mode_identifier="")
+    return GModHead(flags=flags, version_num=version_num,
+                    mode_identifier=strings[0],
+                    rif_files=tuple(strings[1:]))
+
+
+@dataclass
+class SetPalSt:
+    """SETPALST header (CHUNKPAL.CPP:826-850); preset palettes follow."""
+    version_num: int
+    flags: int
+    rifname: str
+    palette_count: int = 0
+
+
+def parse_setpalst(data: bytes) -> SetPalSt | None:
+    if len(data) < 20:
+        return None
+    version_num, flags = struct.unpack_from("<ii", data, 0)
+    try:
+        r = BinaryReader(data, pos=20)
+        rifname = r.strz()
+        r.align4()
+        palette_count = r.i32() if r.remaining() >= 4 else 0
+    except (struct.error, IndexError):
+        return None
+    return SetPalSt(version_num=version_num, flags=flags, rifname=rifname,
+                    palette_count=palette_count if palette_count > 0 else 0)

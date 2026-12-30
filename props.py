@@ -123,7 +123,10 @@ AVP_PROP_CENTRE          = "avp_centre"
 AVP_PROP_CENTRE_RADIUS   = "avp_centre_radius"
 AVP_PROP_POLY_ORIG_VERTS = "avp_poly_original_verts"
 AVP_PROP_POLY_CHANGES    = "avp_poly_changes"
-AVP_PROP_SHBMPNAM_COUNT  = "avp_shbmpnam_count"
+AVP_PROP_SHBMPNAM_COUNT  = "avp_shmpnam_count"
+# Level-environment props on the main collection are built by scan.py
+# as f"avp_env_<chunk>_<field>" (see AVP_PROP_ENV_PREFIX).
+AVP_PROP_ENV_PREFIX      = "avp_env"
 AVP_PROP_ACOUSTIC_ENV    = "avp_acoustic_env"
 AVP_PROP_ACOUSTIC_REVERB = "avp_acoustic_reverb"
 AVP_PROP_AIMOD_MASTER    = "avp_aimod_master"

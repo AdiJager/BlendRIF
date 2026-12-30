@@ -107,6 +107,21 @@ class Chunk:
     # its global scale by it when it places the level (Projload.cpp,
     # set_local_scale), so the importer applies the same product.
     ENVSDSCL  = "ENVSDSCL"
+    # Level-environment singletons (REBENVDT children unless noted);
+    # layouts in parsers/markers.py. GAMEMODE is a container whose
+    # GMODHEAD header carries the mode data.
+    AMBIENCE  = "AMBIENCE"    # LIGHTSET child: i32 ambience value
+    SOUNDDIR  = "SOUNDDIR"    # sound directory path string
+    AVPENVIR  = "AVPENVIR"    # sky colour + predator loadout settings
+    GLOGENDC  = "GLOGENDC"    # global generator (NPC spawn) settings
+    ENVACOUS  = "ENVACOUS"    # environment acoustics (index/reverb)
+    RANTEXID  = "RANTEXID"    # random texture id set
+    ENVPALET  = "ENVPALET"    # environment palette header (bulk RGB follows)
+    ENVTXLIT  = "ENVTXLIT"    # TLT table header (bulk table follows)
+    TLTCONFG  = "TLTCONFG"    # TLT palette configuration (GAMEMODE child)
+    GAMEMODE  = "GAMEMODE"    # game-mode container
+    GMODHEAD  = "GMODHEAD"    # game-mode header (GAMEMODE child)
+    SETPALST  = "SETPALST"    # preset palette store header (GAMEMODE child)
 
     # --- lights / animation -------------------------------------------
     LIGHTSET  = "LIGHTSET"
