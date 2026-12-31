@@ -55,6 +55,7 @@ from .empties import (
     frag_sound_props, placed_strategy_props, plobjlit_props, switch_props,
 )
 from .parsers.fragments import registered_shape_name
+from .parsers.shapes import parse_shppcinf
 from .parsers.strategies import (
     AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MultiSwitch, SwitchDoor,
 )
@@ -555,6 +556,8 @@ def run_stage_morph(scan, ctx, counters, morph_collection):
                     obj[AVP_PROP_MORPH_INDEX] = sub_index
                 except (TypeError, ValueError):
                     pass
+                _apply_pcinf_props(
+                    obj, parse_shppcinf(sub.pcinf) if sub.pcinf else None)
             n_ok += 1
 
     counters.morph = n_ok
@@ -636,6 +639,9 @@ def run_stage_fragments(scan, ctx, counters, frag_collection):
                 ax, ay, az = apply_axis(lx, ly, lz)
                 _set_prop(obj, AVP_PROP_FRAG_LOC,
                           (ax * ctx.scale, ay * ctx.scale, az * ctx.scale))
+                _apply_pcinf_props(
+                    obj, parse_shppcinf(sub.shape.pcinf)
+                    if sub.shape.pcinf else None)
             n_ok += 1
 
     counters.frag_inline += n_ok

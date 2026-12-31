@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Poly-change info on fragment subshapes.** Inline-fragment meshes
+  now carry their `SHPPCINF` records (`avp_poly_original_verts` /
+  `avp_poly_changes`), like top-level shapes and morph targets.
 - **Preset palette entries and TLT config blocks.** `SETPALST`
   entries (name/size/flags/startpos) and `TLTCONFG` intensity
   blocks are now recorded as environment properties on the main
