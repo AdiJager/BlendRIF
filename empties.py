@@ -32,7 +32,7 @@ from .props import (
     AVP_PROP_SND_EXTRA_COUNT,
     AVP_PROP_INNER_RANGE, AVP_PROP_OUTER_RANGE,
     AVP_PROP_MAX_VOLUME, AVP_PROP_PITCH, AVP_PROP_PROBABILITY,
-    AVP_PROP_MODULE_ID, AVP_PROP_NUM_POINTS,
+    AVP_PROP_FORWARD_FROM_ROW, AVP_PROP_MODULE_ID, AVP_PROP_NUM_POINTS,
     AVP_PROP_MODULE_INDEX, AVP_PROP_POINT_FLAGS,
     AVP_PROP_GENER_SUBTYPE, AVP_PROP_TEXID, AVP_PROP_NUM_EXTRA,
     AVP_PROP_GENEX_RATE, AVP_PROP_GENEX_RATE_INC, AVP_PROP_GENEX_LIMIT,
@@ -319,19 +319,27 @@ def create_sound_empties(sounds, base, scale, collection, extras=None) -> int:
 
 
 def create_avpstart_empties(starts, base, scale, collection) -> int:
-    """Create one arrow empty per AVPSTART record; returns the count created."""
+    """Create one arrow empty per AVPSTART record; returns the count created.
+
+    The game keeps an object's own axes in the rows of its matrix, the third
+    row being the way forward, while _matrix_to_quat reads them from the
+    columns. So the matrix is turned over first.
+    """
     n = 0
     for s in starts:
         p = parse_avpstart(s)
         if not p:
             continue
         loc = world_pos(p.location, scale)
-        create_empty(f"{base}_pstart_{n:03d}", loc, _matrix_to_quat(p.matrix),
+        m = p.matrix
+        by_columns = (m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8])
+        create_empty(f"{base}_pstart_{n:03d}", loc, _matrix_to_quat(by_columns),
                      display='ARROWS', size=0.5 * max(scale, 0.1),
                      collection=collection,
                      props={
                          AVP_PROP_TYPE:      AVP_TYPE_PLAYER_START,
                          AVP_PROP_MODULE_ID: tuple(p.module_id),
+                         AVP_PROP_FORWARD_FROM_ROW: True,
                      })
         n += 1
     return n

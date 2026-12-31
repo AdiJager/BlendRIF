@@ -48,6 +48,16 @@ AVP_PROP_TRACK_FLAGS       = "avp_track_flags"
 AVP_PROP_TRACK_TIMER       = "avp_track_timer_start"
 AVP_PROP_TRACK_SECTIONS    = "avp_track_sections"
 AVP_PROP_TRACK_PARENT      = "avp_track_parent"
+AVP_PROP_TRACK_PARENT_INDEX = "avp_track_parent_index"
+# Per-section arrays, in file order. Times are fixed point (65536 = 1 s),
+# points and offsets are flat x, y, z in Blender space, rotations are flat
+# x, y, z, w as stored in the file.
+AVP_PROP_TRACK_TIMES        = "avp_track_section_times"
+AVP_PROP_TRACK_START_POINTS = "avp_track_start_points"
+AVP_PROP_TRACK_END_POINTS   = "avp_track_end_points"
+AVP_PROP_TRACK_START_QUATS  = "avp_track_start_quats"
+AVP_PROP_TRACK_END_QUATS    = "avp_track_end_quats"
+AVP_PROP_TRACK_OFFSETS      = "avp_track_offsets"
 AVP_PROP_TRACK_SOUND_COUNT = "avp_track_sound_count"
 # Per-role track-sound keys are built as f"{prefix}_{role}_{field}" with
 # role in {start, mid, end} (TRAKSOUN index 1/0/2) and field in
@@ -73,6 +83,9 @@ AVP_PROP_MAX_VOLUME        = "avp_max_volume"
 AVP_PROP_PITCH             = "avp_pitch"
 AVP_PROP_PROBABILITY       = "avp_probability"
 AVP_PROP_MODULE_ID         = "avp_module_id"
+# On a player start whose arrow faces the way the player does. Up to 1.8.9 it
+# was turned the other way round and had no such property.
+AVP_PROP_FORWARD_FROM_ROW  = "avp_forward_from_row"
 AVP_PROP_MODULE_INDEX      = "avp_module_index"
 AVP_PROP_POINT_FLAGS       = "avp_point_flags"
 AVP_PROP_NUM_POINTS        = "avp_num_points"
@@ -135,6 +148,9 @@ AVP_PROP_CENTRE_RADIUS   = "avp_centre_radius"
 AVP_PROP_POLY_ORIG_VERTS = "avp_poly_original_verts"
 AVP_PROP_POLY_CHANGES    = "avp_poly_changes"
 AVP_PROP_SHBMPNAM_COUNT  = "avp_shmpnam_count"
+# Mesh face attribute, not a custom property: the polygon's flags as in the
+# file (iflag_*, shape.h). Signed 32-bit, so bit 31 reads as negative.
+AVP_ATTR_POLY_FLAGS      = "avp_poly_flags"
 # Level-environment props on the main collection are built by scan.py
 # as f"avp_env_<chunk>_<field>" (see AVP_PROP_ENV_PREFIX).
 AVP_PROP_ENV_PREFIX      = "avp_env"
@@ -147,6 +163,14 @@ AVP_PROP_ACOUSTIC_ENV    = "avp_acoustic_env"
 AVP_PROP_ACOUSTIC_REVERB = "avp_acoustic_reverb"
 AVP_PROP_AIMOD_MASTER    = "avp_aimod_master"
 AVP_PROP_AIMOD_SLAVE     = "avp_aimod_slave"
+# Module lists. The numbers in *_modules are the avp_index of the other
+# modules; the arrays of one list run in parallel, in file order.
+AVP_PROP_VISIBLE_MODULES  = "avp_visible_modules"
+AVP_PROP_VISIBLE_BRANCHES = "avp_visible_branches"
+AVP_PROP_VISIBLE_FLAGS    = "avp_visible_flags"
+AVP_PROP_ADJACENT_MODULES = "avp_adjacent_modules"
+AVP_PROP_ADJACENT_FLAGS   = "avp_adjacent_flags"
+AVP_PROP_ADJACENT_ENTRIES = "avp_adjacent_entry_points"
 AVP_PROP_ALTLOC_GROUP    = "avp_altloc_group"
 AVP_PROP_ALTLOC_INDEX    = "avp_altloc_index"
 AVP_PROP_ALTLOCATIONS    = "avp_altloc_locations"

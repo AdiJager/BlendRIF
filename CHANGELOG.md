@@ -13,6 +13,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`avp_sequence_time`, 0 means that the game decides), and whether the
   game plays it round and round (`avp_sequence_loops`) or holds its last
   pose. A single pose with a length lasts that long.
+### Fixed
+
+- **Textures were upside down.** The pictures unpacked from the game's
+  archives were written with their rows in reverse, so every surface
+  showed its picture upside down. Where one picture holds several things,
+  the wrong one appeared: the floor of `Hangar`'s first room showed signs
+  and not its grating. Models were affected too. Pictures are now written
+  the right way up. In a `_ffl_unpacked` folder written by an older
+  version the upside-down pictures are written again on the next import.
+  Nothing else in the folder is touched: a picture you have painted over
+  stays, and a warning says how many such pictures were left.
+## [1.8.11] - 2026-12-30
+
+### Fixed
+
+- **Objects with the same name keep their own properties.** When a name was
+  taken, the properties went to the object that had it first. This happened to
+  an object without a name that shares its shape with another one, and a level
+  opened a second time got no properties at all.
+
+## [1.8.10] - 2026-12-30
+
+### Fixed
+
+- **The player start faces the right way.** Its arrow was turned the other
+  way round: a start that looks left in the game looked right in Blender.
+  Arrows that are right carry the property `avp_forward_from_row`, so an
+  exporter can tell them from the arrows in scenes saved earlier.
+
+## [1.8.9] - 2026-12-30
 
 ### Fixed
 
@@ -32,6 +62,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   animation jumped. Loops now end on their first pose, and sequences that
   hold their last pose end on it. In the shipped files 769 of 1011
   sequences loop.
+## [1.8.8] - 2026-12-30
+
+### Added
+
+- **Polygon flags on the faces.** Meshes carry the flags of each
+  `SHPPOLYS` polygon (not drawn, unlit, transparent, two-sided, light
+  corona and the rest) as the face attribute `avp_poly_flags`. Both
+  triangles of a 4-corner polygon have its flags. Materials do not use
+  them yet.
+
+## [1.8.7] - 2026-12-30
+
+### Added
+
+- **Level name property.** The level's own name (`RIFFNAME`) is exposed
+  as `avp_env_level_name` on the main level collection. The game derives
+  the ids of its objects from it. Files without one get no property.
+
+## [1.8.6] - 2026-12-30
+
+### Added
+
+- **Track section properties.** Track empties now carry the time, start
+  and end point, start and end rotation and object offset of every
+  `OBJTRAK2` section (`avp_track_section_times`, `_start_points`,
+  `_end_points`, `_start_quats`, `_end_quats`, `_offsets`), and the
+  `avp_index` of the object they move (`avp_track_parent_index`). The
+  baked animation still gives every section the same length.
+
+## [1.8.5] - 2026-12-30
+
+### Added
+
+- **Module lists.** The modules a module draws (`VMDARRAY`, in drawing
+  order, with the place to go on at behind a shut door) and the modules
+  next to it (`ADJMDLEP`, with the point where they meet) are now
+  imported as `avp_visible_*` and `avp_adjacent_*` properties. The
+  numbers in them are the `avp_index` of the other modules.
 
 ## [1.8.4] - 2026-12-30
 
