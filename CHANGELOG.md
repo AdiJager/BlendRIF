@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Per-frame UV layers for animated textures.** Meshes with
+  `TEXTANIM` gain extra UV layers (`texanim_<poly>_<seq>_<frame>`),
+  each holding one animation frame's UV coordinates for the
+  animated polygons, mapped through the game's merge data.
 - **Texture-animation control data.** Meshes now carry their
   `TEXTANIM` entries (sequences, speeds, frame texture indices and
   per-frame UV coordinates) and `SHPMRGDT` merge data as

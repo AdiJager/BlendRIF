@@ -82,7 +82,12 @@ from .props import (
     AVP_PROP_VISIBLE_MODULES,
     AVP_TYPE_FRAGMENT, AVP_TYPE_MORPH, AVP_TYPE_NAMED_RESOURCE,
 )
-from .shape_processor import process_shape
+from .geometry import (
+    DEFAULT_TEX_SIZE, extract_polygons, extract_vertices, png_dimensions,
+    uv_to_blender,
+)
+from .materials import resolve_texture
+from .shape_processor import _effective_bitmaps, process_shape
 from .utils import log, apply_axis, world_pos
 
 
@@ -222,6 +227,163 @@ def _apply_textanim_props(obj, textanim, mrgdt) -> None:
                 _set_prop(obj, f"{spre}_uvcoords", tuple(seq.uvcoords))
     if mrgdt:
         _set_prop(obj, AVP_PROP_MRGDT, tuple(mrgdt))
+
+
+def _poly_conv(mrgdt, merged_is_quad):
+    """Replicate the game's PolyConv (chnkload.cpp:1990-2019):
+    unmerged poly index -> merged poly index using merge data.
+
+    Returns dict or None when the merge data does not fit the
+    merged poly list (caller then skips UV layers)."""
+    if mrgdt is None:
+        return None
+    conv: dict[int, int] = {}
+    j = 0
+    n_merged = len(merged_is_quad)
+    for i, mg in enumerate(mrgdt):
+        if mg == -1:
+            if j >= n_merged:
+                return None
+            conv[i] = j
+            j += 1
+        elif mg > i:
+            if j >= n_merged:
+                return None
+            if not merged_is_quad[j]:
+                conv[i] = j
+                j += 1
+                if j >= n_merged:
+                    return None
+                conv[mg] = j
+                j += 1
+            else:
+                conv[i] = j
+                conv[mg] = j
+                j += 1
+    return conv
+
+
+def _apply_textanim_uv_layers(obj, entries, mrgdt, shape, ctx) -> int:
+    """Create one extra UV layer per TEXTANIM (sequence, frame).
+
+    Each layer copies the base UVMap and replaces the animated
+    polygons' UVs with that frame's UVCoords (converted with the
+    frame texture's size), mirroring SetupAnimatedTextures.
+    Returns the number of layers created."""
+    if obj is None or not entries or obj.type != 'MESH' or obj.data is None:
+        return 0
+    mesh = obj.data
+    if not mesh.uv_layers or shape is None or shape.polys is None \
+            or shape.raw_verts is None:
+        return 0
+    try:
+        verts = extract_vertices(shape.raw_verts)
+        polys = extract_polygons(shape.polys)
+    except Exception:
+        return 0
+    nv = len(verts)
+    valid = [p for p in polys
+             if p["num_verts"] >= 3
+             and all(0 <= x < nv for x in p["verts"])]
+    if not valid:
+        return 0
+    face_starts = []
+    _acc = 0
+    for p in valid:
+        face_starts.append(_acc)
+        _acc += 1 if p["num_verts"] == 3 else 2
+    if _acc != len(mesh.polygons):
+        # Mesh was built with different skip rules; do not guess.
+        return 0
+    quad_flags = [p["num_verts"] == 4 for p in valid]
+    conv = _poly_conv(mrgdt, quad_flags) if mrgdt is not None else None
+    if mrgdt is not None and conv is None:
+        return 0
+    by_poly = {e.poly: e for e in entries}
+    bitmaps = _effective_bitmaps(shape, ctx)
+
+    def _targets(entry):
+        """(face_index, uv_vert_count) list this entry animates."""
+        if mrgdt is None or conv is None:
+            j = entry.poly
+            if not (0 <= j < len(valid)):
+                return []
+            return [(face_starts[j], min(entry.num_verts, 3))]
+        if entry.poly >= len(mrgdt):
+            return []
+        mg = mrgdt[entry.poly]
+        if mg == -1:
+            j = conv.get(entry.poly)
+            if j is None:
+                return []
+            return [(face_starts[j], min(entry.num_verts, 3))]
+        if mg > entry.poly:
+            partner = by_poly.get(mg)
+            j = conv.get(entry.poly)
+            if j is None:
+                return []
+            if partner is not None and conv.get(mg) == j and quad_flags[j]:
+                # Merged quad: first entry -> first tri, partner ->
+                # second tri (created when the partner is processed).
+                return [(face_starts[j], min(entry.num_verts, 3))]
+            if partner is not None and conv.get(mg) != j:
+                return [(face_starts[j], min(entry.num_verts, 3))]
+            if partner is None and conv.get(mg) != j:
+                return [(face_starts[j], min(entry.num_verts, 3))]
+            return []
+        # mg < entry.poly: second half of a pair; the quad case is
+        # handled from the first entry, separate tris when unmerged.
+        j = conv.get(entry.poly)
+        if j is None:
+            return []
+        first = by_poly.get(mg)
+        if first is not None and conv.get(mg) == j and quad_flags[j]:
+            return [(face_starts[j] + 1, min(entry.num_verts, 3))]
+        return [(face_starts[j], min(entry.num_verts, 3))]
+
+    base_layer = mesh.uv_layers.active or mesh.uv_layers[0]
+    base_uv = [tuple(d.uv) for d in base_layer.data]
+    created = 0
+    for entry in entries:
+        targets = _targets(entry)
+        if not targets:
+            continue
+        for si, seq in enumerate(entry.sequences):
+            for fi in range(len(seq.textures)):
+                tex_w = tex_h = DEFAULT_TEX_SIZE
+                if ctx.import_materials:
+                    bm = bitmaps.get(seq.textures[fi]) if bitmaps else None
+                    if bm is not None:
+                        res = resolve_texture(ctx.tex_idx, bm.name,
+                                              bm.raw_name, ctx.level_hint)
+                        dims = png_dimensions(res.png) if res else None
+                        if dims:
+                            tex_w, tex_h = float(dims[0]), float(dims[1])
+                # Blender caps meshes at 8 UV layers (incl. the base
+                # UVMap): stop at the cap; props still carry all data.
+                if len(mesh.uv_layers) >= 8:
+                    return created
+                layer_name = f"texanim_{entry.poly}_{si}_{fi}"
+                layer = mesh.uv_layers.new(name=layer_name)
+                if layer is None:
+                    return created
+                data = layer.data
+                for li in range(len(data)):
+                    data[li].uv = base_uv[li]
+                off = fi * 2 * entry.num_verts
+                for face_idx, n_uv in targets:
+                    if face_idx >= len(mesh.polygons):
+                        continue
+                    poly = mesh.polygons[face_idx]
+                    for vi, loop_idx in enumerate(poly.loop_indices):
+                        if vi >= n_uv:
+                            break
+                        u = seq.uvcoords[off + vi * 2]
+                        v = seq.uvcoords[off + vi * 2 + 1]
+                        data[loop_idx].uv = uv_to_blender(
+                            float(u), float(v), tex_w, tex_h)
+                created += 1
+    return created
 
 
 def _apply_shape_header_props(obj, header) -> None:
@@ -409,6 +571,13 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                             if shp_idx < len(scan.shape_textanim) else None,
                             scan.shape_mrgdt[shp_idx]
                             if shp_idx < len(scan.shape_mrgdt) else None)
+                        _apply_textanim_uv_layers(
+                            obj,
+                            scan.shape_textanim[shp_idx]
+                            if shp_idx < len(scan.shape_textanim) else None,
+                            scan.shape_mrgdt[shp_idx]
+                            if shp_idx < len(scan.shape_mrgdt) else None,
+                            shapes[shp_idx], ctx)
                         if shp_idx < len(scan.shape_centres) \
                                 and scan.shape_centres[shp_idx] is not None:
                             _sc = scan.shape_centres[shp_idx]
@@ -489,6 +658,13 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                         if i < len(scan.shape_textanim) else None,
                         scan.shape_mrgdt[i]
                         if i < len(scan.shape_mrgdt) else None)
+                    _apply_textanim_uv_layers(
+                        obj,
+                        scan.shape_textanim[i]
+                        if i < len(scan.shape_textanim) else None,
+                        scan.shape_mrgdt[i]
+                        if i < len(scan.shape_mrgdt) else None,
+                        shapes[i], ctx)
                     lx, ly, lz = ref.location
                     ax, ay, az = apply_axis(lx, ly, lz)
                     _set_prop(obj, AVP_PROP_FRAG_LOC,
@@ -520,6 +696,13 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                         if i < len(scan.shape_textanim) else None,
                         scan.shape_mrgdt[i]
                         if i < len(scan.shape_mrgdt) else None)
+                    _apply_textanim_uv_layers(
+                        obj,
+                        scan.shape_textanim[i]
+                        if i < len(scan.shape_textanim) else None,
+                        scan.shape_mrgdt[i]
+                        if i < len(scan.shape_mrgdt) else None,
+                        shapes[i], ctx)
         except (ValueError, RuntimeError, KeyError) as e:
             log.error(f"  [named-resource {i:03d}] ERR: {type(e).__name__}: {e}")
 
