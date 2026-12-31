@@ -55,7 +55,7 @@ from .empties import (
     frag_sound_props, placed_strategy_props, plobjlit_props, switch_props,
 )
 from .parsers.fragments import registered_shape_name
-from .parsers.shapes import parse_shppcinf
+from .parsers.shapes import parse_shpmrgdt, parse_shppcinf, parse_textanim
 from .parsers.strategies import (
     AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MultiSwitch, SwitchDoor,
 )
@@ -72,7 +72,9 @@ from .props import (
     AVP_PROP_FRAG_NAME, AVP_PROP_FRAG_PARENT, AVP_PROP_FRAG_TYPE,
     AVP_PROP_INDEX,
     AVP_PROP_MOD_FLAGS, AVP_PROP_NOTES, AVP_PROP_OBJ_FLAGS,
-    AVP_PROP_PICKUP_TYPE, AVP_PROP_POLY_CHANGES, AVP_PROP_POLY_ORIG_VERTS,
+    AVP_PROP_MRGDT, AVP_PROP_PICKUP_TYPE, AVP_PROP_POLY_CHANGES,
+    AVP_PROP_POLY_ORIG_VERTS, AVP_PROP_TEXTANIM_COUNT,
+    AVP_PROP_TEXTANIM_PREFIX,
     AVP_PROP_RESOURCE_NAME,
     AVP_PROP_SHAPE_ID, AVP_PROP_SHAPE_FLAGS, AVP_PROP_SHAPE_LOCK_USER,
     AVP_PROP_SHAPE_VERSION, AVP_PROP_STRAT_TYPE,
@@ -194,6 +196,32 @@ def _apply_pcinf_props(obj, pcinfo) -> None:
     for poly_no, before, after in pcinfo.changes:
         flat.extend((poly_no, before, after))
     _set_prop(obj, AVP_PROP_POLY_CHANGES, tuple(flat))
+
+
+def _apply_textanim_props(obj, textanim, mrgdt) -> None:
+    """Record TEXTANIM control data and SHPMRGDT merge IDs on a mesh
+    (phase A: props only; UV layers are phase B)."""
+    if obj is None:
+        return
+    if textanim:
+        _set_prop(obj, AVP_PROP_TEXTANIM_COUNT, len(textanim))
+        for i, entry in enumerate(textanim):
+            pre = f"{AVP_PROP_TEXTANIM_PREFIX}_{i}"
+            _set_prop(obj, f"{pre}_poly", entry.poly)
+            _set_prop(obj, f"{pre}_id", entry.tex_id)
+            _set_prop(obj, f"{pre}_flags", entry.anim_flags)
+            _set_prop(obj, f"{pre}_identifier", entry.identifier)
+            _set_prop(obj, f"{pre}_num_verts", entry.num_verts)
+            _set_prop(obj, f"{pre}_seq_count", len(entry.sequences))
+            for j, seq in enumerate(entry.sequences):
+                spre = f"{pre}_seq{j}"
+                _set_prop(obj, f"{spre}_speed", seq.speed)
+                _set_prop(obj, f"{spre}_flags", seq.flags)
+                _set_prop(obj, f"{spre}_frame_count", len(seq.textures))
+                _set_prop(obj, f"{spre}_textures", tuple(seq.textures))
+                _set_prop(obj, f"{spre}_uvcoords", tuple(seq.uvcoords))
+    if mrgdt:
+        _set_prop(obj, AVP_PROP_MRGDT, tuple(mrgdt))
 
 
 def _apply_shape_header_props(obj, header) -> None:
@@ -375,6 +403,12 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                         _apply_pcinf_props(
                             obj, scan.shape_pcinfo[shp_idx]
                             if shp_idx < len(scan.shape_pcinfo) else None)
+                        _apply_textanim_props(
+                            obj,
+                            scan.shape_textanim[shp_idx]
+                            if shp_idx < len(scan.shape_textanim) else None,
+                            scan.shape_mrgdt[shp_idx]
+                            if shp_idx < len(scan.shape_mrgdt) else None)
                         if shp_idx < len(scan.shape_centres) \
                                 and scan.shape_centres[shp_idx] is not None:
                             _sc = scan.shape_centres[shp_idx]
@@ -449,6 +483,12 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                     _apply_pcinf_props(
                         obj, scan.shape_pcinfo[i]
                         if i < len(scan.shape_pcinfo) else None)
+                    _apply_textanim_props(
+                        obj,
+                        scan.shape_textanim[i]
+                        if i < len(scan.shape_textanim) else None,
+                        scan.shape_mrgdt[i]
+                        if i < len(scan.shape_mrgdt) else None)
                     lx, ly, lz = ref.location
                     ax, ay, az = apply_axis(lx, ly, lz)
                     _set_prop(obj, AVP_PROP_FRAG_LOC,
@@ -474,6 +514,12 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
                     _apply_pcinf_props(
                         obj, scan.shape_pcinfo[i]
                         if i < len(scan.shape_pcinfo) else None)
+                    _apply_textanim_props(
+                        obj,
+                        scan.shape_textanim[i]
+                        if i < len(scan.shape_textanim) else None,
+                        scan.shape_mrgdt[i]
+                        if i < len(scan.shape_mrgdt) else None)
         except (ValueError, RuntimeError, KeyError) as e:
             log.error(f"  [named-resource {i:03d}] ERR: {type(e).__name__}: {e}")
 
@@ -558,6 +604,10 @@ def run_stage_morph(scan, ctx, counters, morph_collection):
                     pass
                 _apply_pcinf_props(
                     obj, parse_shppcinf(sub.pcinf) if sub.pcinf else None)
+                _apply_textanim_props(
+                    obj,
+                    parse_textanim(sub.textanim) if sub.textanim else None,
+                    parse_shpmrgdt(sub.mrgdt) if sub.mrgdt else None)
             n_ok += 1
 
     counters.morph = n_ok
@@ -642,6 +692,12 @@ def run_stage_fragments(scan, ctx, counters, frag_collection):
                 _apply_pcinf_props(
                     obj, parse_shppcinf(sub.shape.pcinf)
                     if sub.shape.pcinf else None)
+                _apply_textanim_props(
+                    obj,
+                    parse_textanim(sub.shape.textanim)
+                    if sub.shape.textanim else None,
+                    parse_shpmrgdt(sub.shape.mrgdt)
+                    if sub.shape.mrgdt else None)
             n_ok += 1
 
     counters.frag_inline += n_ok

@@ -199,6 +199,89 @@ def parse_shppcinf(data: bytes) -> PolyChangeInfo | None:
 
 
 @dataclass
+class TexAnimSequence:
+    """One TEXTANIM sequence: speed/flags + per-frame texture indices
+    and per-vertex UV coords (ANIMCHNK.CPP:39-68)."""
+    speed: int
+    flags: int
+    textures: tuple[int, ...] = ()
+    uvcoords: tuple[int, ...] = ()
+
+
+@dataclass
+class TextureAnimationEntry:
+    """One TEXTANIM poly entry (ANIMCHNK.CPP:24-37)."""
+    poly: int
+    tex_id: int
+    num_verts: int
+    anim_flags: int
+    identifier: int
+    sequences: tuple[TexAnimSequence, ...] = ()
+
+
+def parse_textanim(data: bytes) -> tuple[TextureAnimationEntry, ...] | None:
+    """Parse a TEXTANIM payload; None when malformed/truncated."""
+    if len(data) < 4:
+        return None
+    try:
+        r = BinaryReader(data)
+        num_polys = r.i32()
+        if num_polys < 0 or num_polys > 100000:
+            return None
+        entries: list[TextureAnimationEntry] = []
+        for _ in range(num_polys):
+            if r.remaining() < 24:
+                return None
+            poly = r.i32()
+            tex_id = r.i32()
+            num_seq = r.i32()
+            num_verts = r.i32()
+            anim_flags = r.i32()
+            identifier = r.i32()
+            if num_seq < 0 or num_seq > 4096 or num_verts < 0 \
+                    or num_verts > 100000:
+                return None
+            seqs: list[TexAnimSequence] = []
+            for _j in range(num_seq):
+                if r.remaining() < 20:
+                    return None
+                speed = r.i32()
+                sflags = r.i32()
+                num_frames = r.i32()
+                r.i32()  # spare1
+                r.i32()  # spare2
+                if num_frames < 0 or num_frames > 4096:
+                    return None
+                need = 4 * num_frames + 8 * num_verts * num_frames
+                if r.remaining() < need:
+                    return None
+                textures = tuple(r.i32() for _k in range(num_frames))
+                uvcoords = tuple(
+                    r.i32() for _k in range(2 * num_verts * num_frames))
+                seqs.append(TexAnimSequence(speed=speed, flags=sflags,
+                                            textures=textures,
+                                            uvcoords=uvcoords))
+            entries.append(TextureAnimationEntry(
+                poly=poly, tex_id=tex_id, num_verts=num_verts,
+                anim_flags=anim_flags, identifier=identifier,
+                sequences=tuple(seqs)))
+        return tuple(entries)
+    except (struct.error, IndexError):
+        return None
+
+
+def parse_shpmrgdt(data: bytes) -> tuple[int, ...] | None:
+    """Parse an SHPMRGDT payload: per-poly merge IDs (-1 alone,
+    >i paired) as int32 array (SHPCHUNK.CPP:1519-1544)."""
+    if len(data) < 4 or len(data) % 4 != 0 or len(data) > 4_000_000:
+        return None
+    try:
+        return struct.unpack(f"<{len(data) // 4}i", data)
+    except struct.error:
+        return None
+
+
+@dataclass
 class SubShapeHead:
     """Header of one morph-target sub-shape (SUBSHPHD)."""
     flags: int
@@ -247,6 +330,8 @@ def _subshape_group(data: bytes) -> ShapeGroup:
     head = raw = polys = uvs = None
     shape_name = None
     pcinf = None
+    textanim = None
+    mrgdt = None
     sub = parse_chunks(data, quiet=True)
     if sub is None:
         return ShapeGroup()
@@ -261,12 +346,16 @@ def _subshape_group(data: bytes) -> ShapeGroup:
             uvs = cdata
         elif cid == Chunk.SHPPCINF:
             pcinf = cdata
+        elif cid == Chunk.TEXTANIM:
+            textanim = cdata
+        elif cid == Chunk.SHPMRGDT:
+            mrgdt = cdata
         elif cid == Chunk.SHPFNAME:
             text = cdata.split(b"\x00")[0].decode("latin-1").strip()
             shape_name = text or None
     return ShapeGroup(head=head, raw_verts=raw, polys=polys,
                       uvcrds=uvs, ext_fl=None, shape_name=shape_name,
-                      pcinf=pcinf)
+                      pcinf=pcinf, textanim=textanim, mrgdt=mrgdt)
 
 
 def parse_shpmorph(data: bytes) -> list[ShapeGroup]:

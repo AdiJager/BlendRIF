@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Texture-animation control data.** Meshes now carry their
+  `TEXTANIM` entries (sequences, speeds, frame texture indices and
+  per-frame UV coordinates) and `SHPMRGDT` merge data as
+  `avp_textanim_*` / `avp_mrgdt` properties.
 - **Poly-change info on fragment subshapes.** Inline-fragment meshes
   now carry their `SHPPCINF` records (`avp_poly_original_verts` /
   `avp_poly_changes`), like top-level shapes and morph targets.

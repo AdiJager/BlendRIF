@@ -55,7 +55,8 @@ from .parsers.bitmaps import (
     parse_rifchild,
 )
 from .parsers.shapes import (
-    parse_shphead1, parse_objhead1, parse_shpmorph, parse_shppcinf,
+    parse_shphead1, parse_objhead1, parse_shpmorph, parse_shpmrgdt,
+    parse_shppcinf, parse_textanim,
 )
 from .parsers.lights import parse_plobjlit
 from .parsers.level_track import parse_traksoun
@@ -197,6 +198,8 @@ class ScanResult:
     plobjlit_info: dict = field(default_factory=dict)   # int -> PlacedObjectLight
     shape_centres: list = field(default_factory=list)   # per shape: ShapeCentre|None
     shape_pcinfo: list = field(default_factory=list)    # per shape: PolyChangeInfo|None
+    shape_textanim: list = field(default_factory=list)  # per shape: tuple[TextureAnimationEntry,...]|None
+    shape_mrgdt: list = field(default_factory=list)     # per shape: tuple[int,...]|None
     shmpnam_entries: list = field(default_factory=list)  # list[ExternalShapeBmps]
     # Flattened level-environment props for the main collection
     # (avp_env_<chunk>_<field> -> value); first occurrence per chunk.
@@ -414,6 +417,14 @@ class RifScanner:
         ]
         scan.shape_pcinfo = [
             parse_shppcinf(g.pcinf) if g.pcinf else None
+            for g in scan.shapes
+        ]
+        scan.shape_textanim = [
+            parse_textanim(g.textanim) if g.textanim else None
+            for g in scan.shapes
+        ]
+        scan.shape_mrgdt = [
+            parse_shpmrgdt(g.mrgdt) if g.mrgdt else None
             for g in scan.shapes
         ]
 
