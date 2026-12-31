@@ -215,6 +215,61 @@ def parse_shbmpnam(data: bytes) -> ExternalShapeBmps | None:
         return None
 
 
+@dataclass
+class RifChild:
+    """One RIFCHILD entry (CHUNKPAL.CPP:774-817): a game mode's
+    reference to an external graphics RIF and its bitmaps."""
+    flags: int
+    rifname: str
+    version_num: int
+    filename: str
+    bitmaps: tuple[str, ...] = ()
+
+
+def parse_rifchild(data: bytes) -> RifChild | None:
+    """Parse a RIFCHILD payload: reserved[2], flags, rifname,
+    version_num, filename, bitmap count, then per-bitmap
+    (flags, packed version/enum, filename). Strings align to 4."""
+    if len(data) < 16:
+        return None
+    try:
+        flags = struct.unpack_from("<i", data, 8)[0]
+
+        def take_str(pos: int) -> tuple[str, int]:
+            end = data.find(b"\x00", pos)
+            if end < 0:
+                raise struct.error("unterminated string")
+            s = data[pos:end].decode("latin-1")
+            # Game advance: (strlen+1 +3) &~3 from the string start;
+            # every string here starts at a 4-aligned offset.
+            return s, (end + 1 + 3) & ~3
+
+        rifname, pos = take_str(12)
+        if pos + 4 > len(data):
+            return None
+        version_num = struct.unpack_from("<i", data, pos)[0]
+        pos += 4
+        filename, pos = take_str(pos)
+        if pos + 4 > len(data):
+            return None
+        count = struct.unpack_from("<i", data, pos)[0]
+        pos += 4
+        if count < 0 or count > 4096:
+            return None
+        bitmaps: list[str] = []
+        for _ in range(count):
+            if pos + 8 > len(data):
+                return None
+            pos += 8  # flags + packed version/enum (names only kept)
+            name, pos = take_str(pos)
+            bitmaps.append(name)
+        return RifChild(flags=flags, rifname=rifname,
+                        version_num=version_num, filename=filename,
+                        bitmaps=tuple(bitmaps))
+    except (struct.error, IndexError):
+        return None
+
+
 def parse_clrlookp(data: bytes) -> ClrLookp | None:
     """Parse a CLRLOOKP payload into a ClrLookp, or None if malformed."""
     if len(data) < 4:

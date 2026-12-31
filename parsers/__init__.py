@@ -23,7 +23,7 @@ from .bitmaps import (
     BitmapEntry, ImageDescriptor, MatchImgRule, MatchImg, ClrLookp,
     ExternalShapeBmps,
     parse_bitmap_list, parse_image_descriptor, parse_matchimg, parse_clrlookp,
-    parse_shbmpnam,
+    parse_shbmpnam, RifChild, parse_rifchild,
 )
 from .lights import StdLight, PlacedObjectLight, parse_stdlight, parse_plobjlit
 from .level_track import (
@@ -85,6 +85,7 @@ __all__ = [
     "BitmapEntry", "ImageDescriptor", "MatchImgRule", "MatchImg", "ClrLookp",
     "parse_bitmap_list", "parse_image_descriptor", "parse_matchimg",
     "parse_clrlookp", "ExternalShapeBmps", "parse_shbmpnam",
+    "RifChild", "parse_rifchild",
     # lights
     "StdLight", "PlacedObjectLight", "parse_stdlight", "parse_plobjlit",
     # level tracks
@@ -103,7 +104,7 @@ __all__ = [
     "AvpEnvir", "GlogEndc", "EnvAcous", "RantExId", "EnvPalet", "EnvTxLit",
     "TltConfg", "GModHead", "SetPalSt", "Decal", "parse_avpdecal",
     "TimedSoundDescription", "HierarchySequence", "HierarchyExtra",
-    "parse_plhisequ", "parse_soundnam", "parse_ltsethdr",
+    "parse_plhisequ", "parse_soundnam", "parse_ltsethdr", "parse_rifverin",
     "parse_ambience", "parse_sounddir", "parse_avpenvir", "parse_glogendc",
     "parse_envacous", "parse_rantexid", "parse_envpalet", "parse_envtxlit",
     "parse_tltconfg", "parse_gmodhead", "parse_setpalst",

@@ -971,6 +971,13 @@ def parse_ltsethdr(data: bytes) -> str:
     return raw.decode("latin-1")
 
 
+def parse_rifverin(data: bytes) -> int | None:
+    """RIFVERIN payload: single int32 file version (MISHCHNK.HPP:162)."""
+    if len(data) < 4:
+        return None
+    return struct.unpack_from("<i", data, 0)[0]
+
+
 def parse_soundnam(data: bytes) -> str:
     """SOUNDNAM payload: NUL-terminated sound name (SNDCHUNK.CPP:220)."""
     end = data.find(b"\x00")

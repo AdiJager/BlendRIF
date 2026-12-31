@@ -52,6 +52,7 @@ from .utils import log
 from .materials import build_matchimg_index
 from .parsers.bitmaps import (
     parse_bitmap_list, parse_matchimg, parse_clrlookp, parse_shbmpnam,
+    parse_rifchild,
 )
 from .parsers.shapes import (
     parse_shphead1, parse_objhead1, parse_shpmorph, parse_shppcinf,
@@ -64,8 +65,8 @@ from .parsers.markers import (
     parse_avpgenex_altlocat, parse_envacous, parse_envpalet, parse_envtxlit,
     parse_glogendc, parse_gmodhead, parse_indsound, parse_modacous,
     parse_pargendata, parse_plachidt, parse_plhisequ, parse_rantexid,
-    parse_ltsethdr, parse_setpalst, parse_sounddir, parse_soundnam,
-    parse_tltconfg,
+    parse_ltsethdr, parse_rifverin, parse_setpalst, parse_sounddir,
+    parse_soundnam, parse_tltconfg,
 )
 from .parsers.markers import HierarchyExtra, parse_adjmdlep, parse_vmdarray
 from .parsers.shapes import parse_shpcentr
@@ -214,6 +215,10 @@ class ScanResult:
     hier_extras: dict = field(default_factory=dict)         # int -> HierarchyExtra
     # Sound name -> ALTLOCAT extra data (SOUNDEXD > SOUNDNAM), first wins.
     sound_extras: dict = field(default_factory=dict)        # str -> AltLocat|None
+    # File version from RIFVERIN (first occurrence) and all RIFCHILD
+    # external-graphics references (GAMEMODE children).
+    rif_version: object = None                              # int | None
+    rif_children: list = field(default_factory=list)        # list[RifChild]
     # Virtual objects (SPECLOBJ > VIOBJECT) with their strategies.
     virtual_objects: list = field(default_factory=list)  # list[VirtualObject]
     # Multi-map, one entry per unique shape_id, each holding every
@@ -689,6 +694,19 @@ class RifScanner:
                 props["avp_env_setpalst_flags"] = s.flags
                 props["avp_env_setpalst_rifname"] = s.rifname
                 props["avp_env_setpalst_palette_count"] = s.palette_count
+        payload = first(Chunk.RIFVERIN)
+        if payload is not None:
+            scan.rif_version = parse_rifverin(payload)
+            if scan.rif_version is not None:
+                props["avp_rif_version"] = scan.rif_version
+        for rc_payload in find_all_chunks(decoded, Chunk.RIFCHILD,
+                                          max_depth=8,
+                                          resync_max=resync_max):
+            rc = parse_rifchild(rc_payload)
+            if rc is not None:
+                scan.rif_children.append(rc)
+        if scan.rif_children:
+            log.info(f"RIFCHILD: {len(scan.rif_children)} entrie(s)")
         if props:
             log.info(f"Environment props: {len(props)} key(s)")
 

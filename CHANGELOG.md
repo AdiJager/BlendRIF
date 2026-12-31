@@ -6,13 +6,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.12] - 2026-12-31
+
 ### Added
 
+- **File version and game-mode graphics references.** `RIFVERIN`
+  is recorded as `avp_rif_version`, and `RIFCHILD` external-graphics
+  references (88 in retail) as indexed `avp_rifchild_*` properties,
+  both on the main level collection.
 - **Length and loop of a character sequence.** Every action carries the
   length its sequence has in the file, in milliseconds
   (`avp_sequence_time`, 0 means that the game decides), and whether the
   game plays it round and round (`avp_sequence_loops`) or holds its last
   pose. A single pose with a length lasts that long.
+
 ### Fixed
 
 - **Textures were upside down.** The pictures unpacked from the game's
@@ -24,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   version the upside-down pictures are written again on the next import.
   Nothing else in the folder is touched: a picture you have painted over
   stays, and a warning says how many such pictures were left.
+
 ## [1.8.11] - 2026-12-30
 
 ### Fixed
@@ -62,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   animation jumped. Loops now end on their first pose, and sequences that
   hold their last pose end on it. In the shipped files 769 of 1011
   sequences loop.
+
 ## [1.8.8] - 2026-12-30
 
 ### Added
