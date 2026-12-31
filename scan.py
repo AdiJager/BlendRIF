@@ -677,6 +677,11 @@ class RifScanner:
                 props["avp_env_tltconfg_palette_size"] = t.palette_size
                 props["avp_env_tltconfg_srcrifname"] = t.srcrifname
                 props["avp_env_tltconfg_block_count"] = t.block_count
+                if t.blocks:
+                    _flat: list[float] = []
+                    for _b in t.blocks:
+                        _flat.extend(_b)
+                    props["avp_env_tltconfg_blocks"] = tuple(_flat)
         payload = first(Chunk.GMODHEAD)
         if payload is not None:
             h = parse_gmodhead(payload)
@@ -694,6 +699,11 @@ class RifScanner:
                 props["avp_env_setpalst_flags"] = s.flags
                 props["avp_env_setpalst_rifname"] = s.rifname
                 props["avp_env_setpalst_palette_count"] = s.palette_count
+                for _i, _e in enumerate(s.entries):
+                    props[f"avp_env_setpalst_{_i}_name"] = _e.name
+                    props[f"avp_env_setpalst_{_i}_size"] = _e.size
+                    props[f"avp_env_setpalst_{_i}_flags"] = _e.flags
+                    props[f"avp_env_setpalst_{_i}_startpos"] = _e.startpos
         payload = first(Chunk.RIFVERIN)
         if payload is not None:
             scan.rif_version = parse_rifverin(payload)

@@ -853,6 +853,9 @@ class TltConfg:
     palette_size: int
     srcrifname: str = ""
     block_count: int = 0
+    # TLTConfigBlock intensity ramps: (input_start, output_start,
+    # input_end, output_end) per block (CHUNKPAL.HPP:308-316).
+    blocks: tuple[tuple[float, float, float, float], ...] = ()
 
 
 def parse_tltconfg(data: bytes) -> TltConfg | None:
@@ -865,12 +868,19 @@ def parse_tltconfg(data: bytes) -> TltConfg | None:
         srcrifname = r.strz()
         r.align4()
         block_count = r.i32() if r.remaining() >= 4 else 0
+        blocks: list[tuple[float, float, float, float]] = []
+        for _ in range(block_count if block_count > 0 else 0):
+            if r.remaining() < 48:  # 4 doubles + 4 spare ints
+                break
+            blocks.append((r.f64(), r.f64(), r.f64(), r.f64()))
+            r.skip(16)
     except (struct.error, IndexError):
         return None
     return TltConfg(num_shades_white=shades, table_size=table_size,
                     flags=flags, palette_size=palette_size,
                     srcrifname=srcrifname,
-                    block_count=block_count if block_count > 0 else 0)
+                    block_count=block_count if block_count > 0 else 0,
+                    blocks=tuple(blocks))
 
 
 @dataclass
@@ -915,6 +925,16 @@ class SetPalSt:
     flags: int
     rifname: str
     palette_count: int = 0
+    entries: tuple = ()  # tuple[PresetPaletteEntry, ...]
+
+
+@dataclass
+class PresetPaletteEntry:
+    """One Preset_Palette entry without pixels (CHUNKPAL.HPP:119-160)."""
+    name: str
+    size: int
+    flags: int
+    startpos: int
 
 
 @dataclass
@@ -996,5 +1016,26 @@ def parse_setpalst(data: bytes) -> SetPalSt | None:
         palette_count = r.i32() if r.remaining() >= 4 else 0
     except (struct.error, IndexError):
         return None
+    count = palette_count if palette_count > 0 else 0
+    entries: list[PresetPaletteEntry] = []
+    pos = r.pos
+    for _ in range(count):
+        if pos + 20 > len(data):
+            break
+        size, eflags, _res1, _res2, startpos = struct.unpack_from(
+            "<iiiii", data, pos)
+        if size < 0 or size > 100000:
+            break
+        name_start = pos + 20 + size * 3
+        if name_start > len(data):
+            break
+        end = data.find(b"\x00", name_start)
+        if end < 0:
+            break
+        name = data[name_start:end].decode("latin-1")
+        tail = (size * 3 + (end - name_start) + 1 + 3) & ~3
+        entries.append(PresetPaletteEntry(name=name, size=size,
+                                          flags=eflags, startpos=startpos))
+        pos += 20 + tail
     return SetPalSt(version_num=version_num, flags=flags, rifname=rifname,
-                    palette_count=palette_count if palette_count > 0 else 0)
+                    palette_count=count, entries=tuple(entries))

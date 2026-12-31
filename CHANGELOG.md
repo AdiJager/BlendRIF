@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Preset palette entries and TLT config blocks.** `SETPALST`
+  entries (name/size/flags/startpos) and `TLTCONFG` intensity
+  blocks are now recorded as environment properties on the main
+  level collection (palette pixels themselves are not copied).
+
 ## [1.8.12] - 2026-12-31
 
 ### Added
