@@ -67,7 +67,7 @@ from .parsers.markers import (
     parse_ltsethdr, parse_setpalst, parse_sounddir, parse_soundnam,
     parse_tltconfg,
 )
-from .parsers.markers import HierarchyExtra
+from .parsers.markers import HierarchyExtra, parse_adjmdlep, parse_vmdarray
 from .parsers.shapes import parse_shpcentr
 from .parsers.waypoints import parse_waypoint, split_alien_waypoints
 from .parsers.fragments import (
@@ -203,6 +203,8 @@ class ScanResult:
     modacous_info: dict = field(default_factory=dict)   # placement -> ModuleAcoustics
     aimod_master: set = field(default_factory=set)      # placements with AIMODMAS
     aimod_slave: dict = field(default_factory=dict)     # placement -> master index
+    visible_modules: dict = field(default_factory=dict)   # placement -> list[VisibleModule]
+    adjacent_modules: dict = field(default_factory=dict)  # placement -> list[AdjacentModule]
     altlocat_info: dict = field(default_factory=dict)   # placement -> AltLocat
     generator_altlocs: dict = field(default_factory=dict)  # gen name -> AltLocat
     particle_generators: list = field(default_factory=list)  # list[ParticleGenerator]
@@ -317,6 +319,9 @@ class RifScanner:
         level = _find_level_name(decoded, resync_max)
         if level is not None:
             scan.level_name = level
+            # The game derives object ids from this name, so it is kept as
+            # written, and only when the file really has one.
+            scan.environment_props["avp_env_level_name"] = level
             log.info(f"Level: {level}")
         elif self.fallback_level_name:
             scan.level_name = self.fallback_level_name
@@ -444,6 +449,14 @@ class RifScanner:
                 scan.aimod_master.add(_pi)
             if og.aimod_slave is not None:
                 scan.aimod_slave[_pi] = og.aimod_slave
+            if og.visible_modules is not None:
+                _vis = parse_vmdarray(og.visible_modules)
+                if _vis is not None:
+                    scan.visible_modules[_pi] = _vis
+            if og.adjacent_modules is not None:
+                _adj = parse_adjmdlep(og.adjacent_modules)
+                if _adj is not None:
+                    scan.adjacent_modules[_pi] = _adj
             if og.altlocat is not None:
                 _alt = parse_altlocat(og.altlocat)
                 if _alt is not None:

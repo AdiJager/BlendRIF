@@ -408,6 +408,63 @@ def parse_aimodsla(data: bytes) -> int | None:
     return struct.unpack_from("<i", data, 0)[0]
 
 
+@dataclass
+class VisibleModule:
+    """One VMDARRAY record (16 B): object index, branch, flags, spare
+    (chunk_object.cpp, VModule_Array_Chunk)."""
+    object_index: int
+    branch: int
+    flags: int
+
+
+def parse_vmdarray(data: bytes) -> list[VisibleModule] | None:
+    """Parse a VMDARRAY payload: the modules drawn while the viewer is
+    in this one, in drawing order. A non-zero branch marks a door: while
+    it is shut the game goes on at that place in the list. The list may
+    be empty; None when malformed."""
+    count = _record_count(data, 16, "parse_vmdarray")
+    if count is None:
+        return None
+    return [VisibleModule(*struct.unpack_from("<iii", data, 4 + i * 16))
+            for i in range(count)]
+
+
+@dataclass
+class AdjacentModule:
+    """One ADJMDLEP record (20 B): object index, flags, entry point
+    (chunk_object.cpp, Adjacent_Module_Entry_Points_Chunk)."""
+    object_index: int
+    flags: int
+    entry_point: tuple[int, int, int]
+
+
+def parse_adjmdlep(data: bytes) -> list[AdjacentModule] | None:
+    """Parse an ADJMDLEP payload: the modules next to this one, each with
+    the point where they meet. The flags say more (chunk_object.hpp): 1 the
+    point was set by hand, 2 and 4 one module lies inside the other, 8 the
+    way is vertical, for aliens only. The list may be empty; None when
+    malformed."""
+    count = _record_count(data, 20, "parse_adjmdlep")
+    if count is None:
+        return None
+    records = (struct.unpack_from("<iiiii", data, 4 + i * 20)
+               for i in range(count))
+    return [AdjacentModule(object_index=r[0], flags=r[1], entry_point=r[2:])
+            for r in records]
+
+
+def _record_count(data: bytes, record_size: int, name: str) -> int | None:
+    """Leading i32 record count, or None when the records do not fit."""
+    if len(data) < 4:
+        log.warning(f"{name}: payload too short ({len(data)} B)")
+        return None
+    count = struct.unpack_from("<i", data, 0)[0]
+    if count < 0 or count > (len(data) - 4) // record_size:
+        log.warning(f"{name}: {count} records do not fit in {len(data)} B")
+        return None
+    return count
+
+
 def parse_avpgenex_altlocat(data: bytes) -> AltLocat | None:
     """ALTLOCAT child of an AVPGENEX payload (generator alt locations)."""
     children = parse_chunks(data, quiet=True)

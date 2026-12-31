@@ -67,6 +67,8 @@ class ObjectGroup:
     altlocat: bytes | None = None       # raw ALTLOCAT payload
     aimod_master: bool = False          # AIMODMAS marker present (MODULEDT)
     aimod_slave: int | None = None      # AIMODSLA master index (MODULEDT)
+    visible_modules: bytes | None = None   # raw VMDARRAY payload (MODULEDT)
+    adjacent_modules: bytes | None = None  # raw ADJMDLEP payload (MODULEDT)
     trak: bytes | None = None           # OBJTRAK2 payload (level track)
     traksoun: tuple[bytes, ...] = ()    # TRAKSOUN payloads (start/mid/end)
 
@@ -282,10 +284,13 @@ def _modflags(group: dict) -> int | None:
 
 
 def _moduledata_fields(group: dict):
-    """(modacous_payload, aimod_master, aimod_slave_index) from MODULEDT."""
+    """(modacous_payload, aimod_master, aimod_slave_index,
+    vmdarray_payload, adjmdlep_payload) from MODULEDT."""
     modacous = None
     aimod_master = False
     aimod_slave = None
+    visible = None
+    adjacent = None
     for md in group.get(Chunk.MODULEDT) or []:
         for cid, cdata in parse_chunks(md, quiet=True) or []:
             if cid == Chunk.MODACOUS and modacous is None:
@@ -295,7 +300,11 @@ def _moduledata_fields(group: dict):
             elif cid == Chunk.AIMODSLA and aimod_slave is None \
                     and len(cdata) >= 4:
                 aimod_slave = struct.unpack_from("<i", cdata, 0)[0]
-    return modacous, aimod_master, aimod_slave
+            elif cid == Chunk.VMDARRAY and visible is None:
+                visible = cdata
+            elif cid == Chunk.ADJMDLEP and adjacent is None:
+                adjacent = cdata
+    return modacous, aimod_master, aimod_slave, visible, adjacent
 
 
 def _avpstrat_fields(group: dict) -> tuple[int | None, int | None, bytes | None]:
@@ -317,7 +326,8 @@ def collect_rbobject(decoded: bytes,
     out: list[ObjectGroup] = []
     for g in raw_groups:
         strategy, iot_type, payload = _avpstrat_fields(g)
-        modacous, aimod_master, aimod_slave = _moduledata_fields(g)
+        (modacous, aimod_master, aimod_slave,
+         visible, adjacent) = _moduledata_fields(g)
         out.append(ObjectGroup(head=_first(g.get(Chunk.OBJHEAD1)),
                                avpstrat_strategy=strategy,
                                avpstrat_type=iot_type,
@@ -329,6 +339,8 @@ def collect_rbobject(decoded: bytes,
                                altlocat=_first(g.get(Chunk.ALTLOCAT)),
                                aimod_master=aimod_master,
                                aimod_slave=aimod_slave,
+                               visible_modules=visible,
+                               adjacent_modules=adjacent,
                                trak=_first(g.get(Chunk.OBJTRAK2)),
                                traksoun=tuple(g.get(Chunk.TRAKSOUN) or ())))
     return out
