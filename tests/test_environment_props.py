@@ -117,6 +117,17 @@ class TestEnvironmentParsers(unittest.TestCase):
 
 
 class TestScanEnvironmentProps(unittest.TestCase):
+    def test_level_name_only_when_the_file_has_one(self):
+        from avp_rif_importer.scan import RifScanner
+
+        scan = RifScanner(fallback_level_name="synthetic").scan(
+            make_chunk("REBENVDT", make_chunk("RIFFNAME", pad4(cstr("lab")))))
+        self.assertEqual(scan.environment_props["avp_env_level_name"], "lab")
+        unnamed = RifScanner(fallback_level_name="synthetic").scan(
+            _env_stream())
+        self.assertEqual(unnamed.level_name, "synthetic")
+        self.assertNotIn("avp_env_level_name", unnamed.environment_props)
+
     def test_scan_flattens_props(self):
         from avp_rif_importer.scan import RifScanner
 

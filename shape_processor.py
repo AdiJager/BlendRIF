@@ -302,4 +302,6 @@ def process_shape(shape: ShapeGroup, obj: ObjHead | None, idx: int,
         o.rotation_quaternion = game_quat
     else:
         o.location = loc
-    return name
+    # Blender adds a number to a name that is taken, and the caller finds the
+    # object by its name.
+    return o.name

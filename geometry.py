@@ -29,6 +29,7 @@ from .config import (
     POLY_SIZE, POLY_BITMAP_MASK, POLY_UV_HI_MASK, POLY_COLOR_MASK,
     CLRLOOKP_MAX,
 )
+from .props import AVP_ATTR_POLY_FLAGS
 from .utils import log
 from .materials import get_material, apply_matchimg_rule
 from .textures import resolve_texture, material_name, logical_rim_name
@@ -239,7 +240,7 @@ def build_mesh(shape: ShapeGroup, base, name, scale, bitmaps, tex_index,
     new_verts = [transform(v) for v in verts] if transform else \
                 [(float(v[0]), float(v[1]), float(v[2])) for v in verts]
 
-    faces, fmat, fuv = [], [], []
+    faces, fmat, fuv, fflags = [], [], [], []
     mat_lookup, mat_names, mat_objs = {}, [], []
 
     for poly in polys:
@@ -322,7 +323,12 @@ def build_mesh(shape: ShapeGroup, base, name, scale, bitmaps, tex_index,
         tex_h = float(dims[1]) if dims else DEFAULT_TEX_SIZE
         puv = [uv_to_blender(u, v, tex_w, tex_h) for (u, v) in puv_raw]
 
+        flags = poly["poly_flags"]
+        if flags >= 0x80000000:
+            flags -= 0x100000000   # attributes hold signed integers
+
         # Triangles stay as one face; quads become two triangles.
+        fflags.extend([flags] * (poly["num_verts"] - 2))
         if poly["num_verts"] == 3:
             faces.append((v[0], v[1], v[2]))
             fmat.append(slot)
@@ -354,6 +360,11 @@ def build_mesh(shape: ShapeGroup, base, name, scale, bitmaps, tex_index,
         for p, s in zip(mesh.polygons, fmat):
             if s < len(mesh.materials):
                 p.material_index = s
+
+    # The flags belong to the polygon, not to its texture: polygons sharing a
+    # bitmap can differ in being drawn, lit, transparent or two-sided.
+    flags_attr = mesh.attributes.new(AVP_ATTR_POLY_FLAGS, 'INT', 'FACE')
+    flags_attr.data.foreach_set("value", fflags)
 
     if mesh.polygons:
         uv_layer = mesh.uv_layers.new(name="UVMap")

@@ -319,6 +319,7 @@ def bake_character_nla(scan, cols, scale: float, fps: int = 30,
             action.use_fake_user = True
             anim.action = action
 
+            prev_rot = None
             for fno, M_local in fdata:
                 # Stage 1c installed matrix_parent_inverse =
                 # M_parent_rest^-1, so Blender evaluates
@@ -331,6 +332,12 @@ def bake_character_nla(scan, cols, scale: float, fps: int = 30,
                 else:
                     M_basis = M_parent_rest @ M_local
                 loc, rot, _ = M_basis.decompose()
+                # q and -q are the same rotation, but Blender interpolates
+                # the four numbers one by one: opposite signs on two keys
+                # would send the bone round the long way.
+                if prev_rot is not None:
+                    rot.make_compatible(prev_rot)
+                prev_rot = rot
                 obj.location = loc
                 obj.rotation_quaternion = rot
                 obj.keyframe_insert("location", frame=fno)

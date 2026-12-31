@@ -57,6 +57,24 @@ class TestCollectTrackBinding(unittest.TestCase):
         self.assertEqual(sounds[1].wav_name, "mid.wav")
 
 
+class TestTrackSectionProps(unittest.TestCase):
+    def test_every_section_in_file_order(self):
+        from avp_rif_importer.level_baker import track_section_props
+        from avp_rif_importer.parsers.level_track import parse_objtrak2
+
+        track = parse_objtrak2(_payload(2, _section(tfs=65536) + _section(
+            qs=(0.0, 0.0, 1.0, 0.0), qe=(0.0, 0.0, 0.0, -1.0),
+            ps=(100, 0, 0), pe=(100, -200, 300), oo=(0, 0, 0), tfs=131072)))
+        self.assertEqual(track_section_props(track, 1.0), {
+            "avp_track_section_times": [65536, 131072],
+            "avp_track_start_points": [0, 0, 0, 100, 0, 0],
+            "avp_track_end_points": [100, 0, 0, 100, 300, 200],
+            "avp_track_start_quats": [1, 0, 0, 0, 0, 0, 1, 0],
+            "avp_track_end_quats": [0, 1, 0, 0, 0, 0, 0, -1],
+            "avp_track_offsets": [1, 3, -2, 0, 0, 0],
+        })
+
+
 class TestBakeTrackProps(unittest.TestCase):
     def test_bake_stamps_parent_and_sounds(self):
         import bpy
@@ -74,7 +92,7 @@ class TestBakeTrackProps(unittest.TestCase):
         stub = SimpleNamespace(
             objtrak_list=[_track_payload()],
             track_info={0: (_track_payload(), sounds)},
-            all_obj_headers=[SimpleNamespace(tag="lift01")],
+            all_obj_headers=[SimpleNamespace(tag="lift01", index_num=42)],
         )
         col = bpy.data.collections.new("TrackBindingTest")
         try:
@@ -84,6 +102,8 @@ class TestBakeTrackProps(unittest.TestCase):
             empty = bpy.data.objects.get("TestLvl_track_000")
             self.assertIsNotNone(empty)
             self.assertEqual(empty[AVP_PROP_TRACK_PARENT], "lift01")
+            self.assertEqual(empty["avp_track_parent_index"], 42)
+            self.assertEqual(list(empty["avp_track_section_times"]), [10])
             self.assertEqual(empty[AVP_PROP_TRACK_SOUND_COUNT], 2)
             p = AVP_PROP_TRACK_SOUND_PREFIX
             self.assertEqual(empty[f"{p}_start_wav"], "start.wav")
