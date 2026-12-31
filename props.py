@@ -154,6 +154,11 @@ AVP_ATTR_POLY_FLAGS      = "avp_poly_flags"
 # Level-environment props on the main collection are built by scan.py
 # as f"avp_env_<chunk>_<field>" (see AVP_PROP_ENV_PREFIX).
 AVP_PROP_ENV_PREFIX      = "avp_env"
+
+# On the action of one character sequence: its length in the file, in ms (0
+# leaves it to the game), and whether it goes round or holds its last pose.
+AVP_PROP_SEQUENCE_TIME   = "avp_sequence_time"
+AVP_PROP_SEQUENCE_LOOPS  = "avp_sequence_loops"
 AVP_PROP_ACOUSTIC_ENV    = "avp_acoustic_env"
 AVP_PROP_ACOUSTIC_REVERB = "avp_acoustic_reverb"
 AVP_PROP_AIMOD_MASTER    = "avp_aimod_master"

@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Length and loop of a character sequence.** Every action carries the
+  length its sequence has in the file, in milliseconds
+  (`avp_sequence_time`, 0 means that the game decides), and whether the
+  game plays it round and round (`avp_sequence_loops`) or holds its last
+  pose. A single pose with a length lasts that long.
 ### Fixed
 
 - **Textures were upside down.** The pictures unpacked from the game's
@@ -44,6 +51,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or moving object the long way between them. Character sequences and
   level tracks now give every key the sign of the one before it.
 
+- **Character keys keep their own times.** A sequence's keys were spread
+  evenly over its length. Each now stands at the time the file gives it
+  (`at_frame_no`), between two frames where needed. In the alien's bite
+  the jaw closed later than it hurt. A sequence of length 0, which leaves
+  the length to the game, lasts one second instead of a frame per key.
+
+- **Looping sequences run back to their start.** The game moves on from
+  the last key of a loop to the first, and that part was missing: the
+  animation jumped. Loops now end on their first pose, and sequences that
+  hold their last pose end on it. In the shipped files 769 of 1011
+  sequences loop.
 ## [1.8.8] - 2026-12-30
 
 ### Added

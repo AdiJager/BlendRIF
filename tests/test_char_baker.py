@@ -2,7 +2,7 @@
 Action FCurve iterator.
 
 Covers:
-  * _sequence_frame_numbers  - uniform frame distribution across
+  * _sequence_frame_numbers  - every key at its own share (at_frame_no) of
                                sequence_time at a given fps, including
                                the canonical-time override used to keep
                                parent and child on the same Blender grid
@@ -18,28 +18,26 @@ covered so the compositing math stays locked in independently of the
 operator. The NLA strip setup (track.new / strips.new) is a thin,
 well-documented Blender-API shim and is not exercised here.
 
-AnimFrame / AnimSequence are duck-typed with SimpleNamespace: the
-helpers under test only read attributes (frames, sequence_time,
-transform, orientation, flags), so coupling to the parser's dataclass
-constructor would add noise without adding coverage. If the real
-dataclasses gain meaningful behaviour these tests need to change; for
-now they pin the *math*, not the container.
+AnimFrame and AnimSequence are the parser's own dataclasses, because
+closing a loop makes copies of them.
 """
 
 from __future__ import annotations
 
-import types
 import unittest
 
 import bpy
 from mathutils import Matrix
 
 from avp_rif_importer.char_baker import (
+    WHOLE_SEQUENCE,
+    _close_loop,
     _frame_local_matrix,
     _iter_action_fcurves,
     _rest_world_matrix,
     _sequence_frame_numbers,
 )
+from avp_rif_importer.parsers.char_anim import AnimFrame, AnimSequence
 
 
 # --------------------------------------------------------------- helpers
@@ -48,8 +46,8 @@ def _frame(orientation=(0.0, 0.0, 0.0, 1.0),
            transform=(0.0, 0.0, 0.0),
            at_frame_no=-1,
            flags=0):
-    """Duck-typed AnimFrame: helpers read .orientation/.transform."""
-    return types.SimpleNamespace(
+    """AnimFrame with only what a test needs."""
+    return AnimFrame(
         orientation=orientation,
         transform=transform,
         at_frame_no=at_frame_no,
@@ -59,9 +57,9 @@ def _frame(orientation=(0.0, 0.0, 0.0, 1.0),
 
 def _seq(frames, sequence_number=0, sub_sequence_number=0,
          sequence_time=1000):
-    """Duck-typed AnimSequence: _sequence_frame_numbers reads
-    .frames and .sequence_time only."""
-    return types.SimpleNamespace(
+    """AnimSequence with only what a test needs."""
+    return AnimSequence(
+        num_frames=len(frames),
         frames=frames,
         sequence_number=sequence_number,
         sub_sequence_number=sub_sequence_number,
@@ -88,77 +86,65 @@ class TestSequenceFrameNumbers(unittest.TestCase):
     def test_empty_returns_empty(self):
         self.assertEqual(_sequence_frame_numbers(_seq([]), 30), [])
 
+    def _numbers(self, times, fps, sequence_time=1000, **kwargs):
+        seq = _seq([_frame(at_frame_no=t) for t in times],
+                   sequence_time=sequence_time)
+        return _sequence_frame_numbers(seq, fps, **kwargs)
+
     def test_single_frame_returns_one(self):
-        self.assertEqual(
-            _sequence_frame_numbers(_seq([_frame()]), 30), [1])
+        self.assertEqual(self._numbers([0], 30), [1])
 
-    def test_zero_sequence_time_sequential(self):
-        # seq_ms <= 0 falls back to 1, 2, ..., n irrespective of fps.
-        seq = _seq([_frame() for _ in range(5)], sequence_time=0)
-        self.assertEqual(_sequence_frame_numbers(seq, 60),
-                         [1, 2, 3, 4, 5])
-        self.assertEqual(_sequence_frame_numbers(seq, 24),
-                         [1, 2, 3, 4, 5])
+    def test_keys_stand_at_their_own_times(self):
+        # The jaw in the alien's bite (hnpcalien.rif, seq3_sub2): the first
+        # four keys are close together and the last one is far off.
+        times = [0, 7281, 14563, 21845, 58254]
+        for number, at in zip(self._numbers(times, 60), times):
+            self.assertAlmostEqual(number, 1 + 60 * at / 65536, places=6)
 
-    def test_negative_sequence_time_sequential(self):
-        seq = _seq([_frame(), _frame()], sequence_time=-5)
-        self.assertEqual(_sequence_frame_numbers(seq, 30), [1, 2])
+    def test_65536_is_the_whole_length(self):
+        self.assertEqual(self._numbers([0, 16384, 32768], 60), [1, 16, 31])
+        self.assertEqual(self._numbers([0, 32768], 30, 500), [1, 8.5])
 
-    def test_uniform_spread_60fps_1000ms_3frames(self):
-        # total = round(1000/1000 * 60) = 60; [1, 1+30, 1+60].
-        seq = _seq([_frame() for _ in range(3)], sequence_time=1000)
-        self.assertEqual(_sequence_frame_numbers(seq, 60), [1, 31, 61])
-
-    def test_uniform_spread_30fps_500ms_2frames(self):
-        # total = round(500/1000 * 30) = 15; [1, 16].
-        seq = _seq([_frame(), _frame()], sequence_time=500)
-        self.assertEqual(_sequence_frame_numbers(seq, 30), [1, 16])
-
-    def test_uniform_spread_60fps_1000ms_4frames(self):
-        # total = 60; [1, 21, 41, 61].
-        seq = _seq([_frame() for _ in range(4)], sequence_time=1000)
-        self.assertEqual(_sequence_frame_numbers(seq, 60),
-                         [1, 21, 41, 61])
-
-    def test_total_frames_never_below_one(self):
-        # Tiny sequence_time with many frames: total_frames floors at
-        # 1 (max(1, round(...))), so the last frame lands on 1+1=2.
-        # The intermediate frames collapse onto frame 1 because
-        # round(i * 1 / (n-1)) is 0 for i in {0, 1} under banker's
-        # rounding (round(0.5) == 0 in Python 3).
-        seq = _seq([_frame() for _ in range(3)], sequence_time=1)
-        self.assertEqual(_sequence_frame_numbers(seq, 30), [1, 1, 2])
+    def test_no_length_is_one_second(self):
+        # What the game does with a length of 0 (hmodel.cpp,
+        # InitHModelSequence) when its own code gives none.
+        self.assertEqual(self._numbers([0, 32768], 60, 0), [1, 31])
+        self.assertEqual(self._numbers([0, 32768], 60, -5), [1, 31])
 
     def test_canonical_time_overrides_sequence_time(self):
-        # Shipped RIFs disagree per bone; caller passes the max so
-        # parent and child share the same grid. Here 500 ms at 30 fps
-        # wins over the sequence's own 999 ms.
-        seq = _seq([_frame(), _frame()], sequence_time=999)
         self.assertEqual(
-            _sequence_frame_numbers(seq, 30, canonical_time_ms=500),
-            [1, 16])
-
-    def test_canonical_zero_falls_back_to_sequential(self):
-        seq = _seq([_frame(), _frame(), _frame()], sequence_time=1000)
+            self._numbers([0, 32768], 30, 999, canonical_time_ms=500),
+            [1, 8.5])
         self.assertEqual(
-            _sequence_frame_numbers(seq, 60, canonical_time_ms=0),
-            [1, 2, 3])
+            self._numbers([0, 32768], 30, 500, canonical_time_ms=None),
+            [1, 8.5])
 
-    def test_canonical_none_uses_sequence_time(self):
-        seq = _seq([_frame(), _frame()], sequence_time=500)
-        self.assertEqual(
-            _sequence_frame_numbers(seq, 30, canonical_time_ms=None),
-            [1, 16])
+    def test_a_held_pose_ends_the_sequence(self):
+        # Shipped sequences that hold their last pose have it at 65530 to
+        # 65535, a moment before the end.
+        self.assertEqual(self._numbers([0, 32768, 65535], 60), [1, 31, 61])
+        self.assertEqual(self._numbers([0, 65530], 60), [1, 61])
 
-    def test_at_frame_no_is_ignored(self):
-        # at_frame_no is an AvP tick (or -1 sentinel) and must not
-        # influence the output; frames are spread from sequence_time.
-        seq = _seq([
-            _frame(at_frame_no=100),
-            _frame(at_frame_no=200),
-            _frame(at_frame_no=300),
-        ], sequence_time=1000)
-        self.assertEqual(_sequence_frame_numbers(seq, 60), [1, 31, 61])
+    def test_a_loop_runs_back_to_its_first_pose(self):
+        # The jaw again: from 58254 on the game moves on to the first key.
+        frames = [_frame(transform=(x, 0, 0), at_frame_no=t) for x, t in
+                  enumerate([0, 7281, 14563, 21845, 58254])]
+        closed = _close_loop(frames)
+        self.assertEqual(len(closed), 6)
+        self.assertEqual(closed[-1].at_frame_no, WHOLE_SEQUENCE)
+        self.assertEqual(closed[-1].transform, (0, 0, 0))
+        self.assertEqual(self._numbers([f.at_frame_no for f in closed],
+                                       60)[-1], 61)
+
+    def test_what_holds_or_stands_still_is_not_closed(self):
+        for times in ([0], [0, 65530], [-1, -1], [0, 200, 100]):
+            frames = [_frame(at_frame_no=t) for t in times]
+            self.assertEqual(_close_loop(frames), frames)
+
+    def test_times_out_of_order_are_spread_evenly(self):
+        # No shipped file has such times; the keys still get a place.
+        for times in ([-1, -1, -1], [0, 200, 100], [0, 5, 70000]):
+            self.assertEqual(self._numbers(times, 60), [1, 31, 61])
 
 
 # --------------------------------------------------------- _frame_local_matrix
