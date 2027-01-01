@@ -218,6 +218,107 @@ def parse_obanalls(payload: bytes) -> ObjAllSequences | None:
         return None
 
 
+def _parse_obanseq_frame(data: bytes) -> tuple[int, AnimFrame] | None:
+    """One OBASEQFR payload -> (frame_ref_no, AnimFrame).
+
+    PC layout (animobs.cpp:92-135): quat 4xf32, transform 3xi32,
+    at_frame_no, frame_ref_no, flags, num_extra_data, extra[].
+    """
+    if len(data) < 40:
+        return None
+    try:
+        r = BinaryReader(data)
+        orient = (r.f32(), r.f32(), r.f32(), r.f32())
+        xform = (r.i32(), r.i32(), r.i32())
+        at_no = r.i32()
+        ref_no = r.i32()
+        flags = r.i32()
+        n_extra = r.i32()
+        if n_extra < 0 or n_extra > _MAX_FRAMES_PER_SEQUENCE:
+            return None
+        if r.remaining() < 4 * n_extra:
+            return None
+        return ref_no, AnimFrame(
+            orientation=orient, transform=xform,
+            at_frame_no=at_no, flags=flags)
+    except (struct.error, IndexError):
+        return None
+
+
+def _parse_obanseqc(payload: bytes) -> AnimSequence | None:
+    """One OBANSEQC payload -> AnimSequence (header + time + frames).
+
+    Frames are sorted by frame_ref_no (playback order), as the
+    game's loader arranges them (Projload.cpp:1120-1125).
+    Malformed sequences return None; the caller skips them.
+    """
+    children = parse_chunks(payload, quiet=True, resync_max=64)
+    if children is None:
+        return None
+    seq_num = sub_num = None
+    seq_time = 0
+    ordered: list[tuple[int, AnimFrame]] = []
+    for cid, cdata in children:
+        if cid == "OBASEQHD":
+            try:
+                r = BinaryReader(cdata)
+                r.u32()  # num_frames (informational; frames counted below)
+                seq_num = r.i32()
+                sub_num = r.i32()
+                n_extra = r.i32()
+                if n_extra < 0 or n_extra > _MAX_FRAMES_PER_SEQUENCE:
+                    return None
+                r.skip(4 * n_extra)
+                r.strz()  # sequence_name (model has no name field)
+            except (struct.error, IndexError):
+                return None
+        elif cid == "OBASEQTM":
+            if len(cdata) >= 4:
+                seq_time = struct.unpack_from("<I", cdata, 0)[0]
+        elif cid == "OBASEQFR":
+            parsed = _parse_obanseq_frame(cdata)
+            if parsed is not None:
+                ordered.append(parsed)
+    if seq_num is None or sub_num is None or not ordered:
+        return None
+    if len(ordered) > _MAX_FRAMES_PER_SEQUENCE:
+        return None
+    ordered.sort(key=lambda item: item[0])
+    frames = [frame for _ref, frame in ordered]
+    return AnimSequence(
+        num_frames=len(frames),
+        sequence_number=seq_num,
+        sub_sequence_number=sub_num,
+        sequence_time=seq_time,
+        frames=frames)
+
+
+def parse_obanseqs(payload: bytes) -> ObjAllSequences | None:
+    """Parse an OBANSEQS container payload into ObjAllSequences.
+
+    The container holds one OBANSEQC child per sequence
+    (animobs.cpp:280-289). This is the editor/tool format; the
+    game prefers OBANALLS when both are present, and the tree
+    walker below mirrors that priority.
+    """
+    children = parse_chunks(payload, quiet=True, resync_max=64)
+    if children is None:
+        return None
+    sequences: list[AnimSequence] = []
+    for cid, cdata in children:
+        if cid != "OBANSEQC":
+            continue
+        if len(sequences) >= _MAX_SEQUENCES:
+            break
+        seq = _parse_obanseqc(cdata)
+        if seq is not None:
+            sequences.append(seq)
+    if not sequences:
+        return None
+    return ObjAllSequences(num_sequences=len(sequences),
+                           sequences=sequences)
+
+
 # --- tree walker ------------------------------------------------------
 
 def parse_objchier_tree(payload: bytes
@@ -245,6 +346,7 @@ def parse_objchier_tree(payload: bytes
         own_name: str | None = None
         own_idx: int = 0
         own_anim: ObjAllSequences | None = None
+        own_anim_fallback: ObjAllSequences | None = None
         child_payloads: list[bytes] = []
 
         for cid, cdata in chunks:
@@ -256,12 +358,20 @@ def parse_objchier_tree(payload: bytes
                 a = parse_obanalls(cdata)
                 if a is not None:
                     own_anim = a
+            elif cid == "OBANSEQS":
+                # Editor-format sequences; the game prefers OBANALLS
+                # when both are present (Projload.cpp:615-624).
+                a = parse_obanseqs(cdata)
+                if a is not None:
+                    own_anim_fallback = a
             elif cid == "OBJCHIER":
                 child_payloads.append(cdata)
             # All other chunk types (OBJHEAD1, SHAPES, RBOBJECT, ...) are
             # deliberately skipped - they belong to geometry, not skeleton.
 
         if own_name:
+            if own_anim is None:
+                own_anim = own_anim_fallback
             flat_bones.append(CharBone(
                 name=own_name,
                 parent_name=parent_name,

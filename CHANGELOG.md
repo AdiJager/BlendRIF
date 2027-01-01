@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Hierarchical character sequences.** Bones whose animation is
+  stored as `OBANSEQS` hierarchies are now parsed (frames ordered
+  by their reference numbers) and baked like `OBANALLS` ones;
+  the compact format keeps priority when both are present.
+
 ## [1.9.0] - 2027-01-01
 
 ### Added
