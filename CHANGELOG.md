@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Import options layout.** Import Normals and Import Decals now
+  sit in the Geometry section of the import panel.
+
 ### Added
 
 - **Spotlight orientation.** Spot lights (STDLIGHT with a spread

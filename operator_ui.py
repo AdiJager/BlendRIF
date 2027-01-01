@@ -27,6 +27,8 @@ def draw_operator_panels(op, layout):
     row = box.row()
     row.enabled = op.auto_smooth
     row.prop(op, "auto_smooth_angle")
+    box.prop(op, "import_normals")
+    box.prop(op, "import_decals")
 
     box = layout.box()
     box.label(text="Materials", icon='MATERIAL')
@@ -57,8 +59,6 @@ def draw_operator_panels(op, layout):
     box.prop(op, "import_objectives")
     box.prop(op, "import_alt_locations")
     box.prop(op, "import_particle_generators")
-    box.prop(op, "import_decals")
-    box.prop(op, "import_normals")
     box.prop(op, "import_lights")
 
     box = layout.box()
