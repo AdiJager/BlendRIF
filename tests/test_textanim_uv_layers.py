@@ -71,10 +71,10 @@ class TestUvLayers(unittest.TestCase):
                 obj, entries, (1, 0), _shape_payloads(), ctx)
             self.assertEqual(created, 3)
             names = [l.name for l in mesh.uv_layers]
-            self.assertIn("texanim_0_0_0", names)
-            self.assertIn("texanim_0_0_1", names)
-            self.assertIn("texanim_1_0_0", names)
-            layer = mesh.uv_layers["texanim_0_0_0"]
+            self.assertIn("texanim_g0_0", names)
+            self.assertIn("texanim_g0_1", names)
+            self.assertIn("texanim_g1_0", names)
+            layer = mesh.uv_layers["texanim_g0_0"]
             # Face 0 loops got frame-0 UVs (texel coords / 128, v flipped).
             uvs = [tuple(layer.data[i].uv)
                    for i in mesh.polygons[0].loop_indices]
@@ -86,10 +86,57 @@ class TestUvLayers(unittest.TestCase):
                     for i in mesh.polygons[1].loop_indices]
             self.assertEqual(uvs2[0], (0.25, 0.25))
             # ...and entry 1's layer writes the second tri.
-            layer1 = mesh.uv_layers["texanim_1_0_0"]
+            layer1 = mesh.uv_layers["texanim_g1_0"]
             uvs3 = [tuple(layer1.data[i].uv)
                     for i in mesh.polygons[1].loop_indices]
             self.assertAlmostEqual(uvs3[1][0], 128.5 / 128)
+        finally:
+            bpy.data.objects.remove(obj, do_unlink=True)
+            bpy.data.meshes.remove(mesh)
+
+
+class TestGroupedLayers(unittest.TestCase):
+    def test_same_signature_shares_layers(self):
+        import bpy
+
+        mesh = bpy.data.meshes.new("QuadGroupTest")
+        mesh.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)],
+                         [], [(0, 1, 2), (0, 2, 3)])
+        mesh.update()
+        base = mesh.uv_layers.new(name="UVMap")
+        for d in base.data:
+            d.uv = (0.25, 0.25)
+        obj = bpy.data.objects.new("QuadGroupObj", mesh)
+        # Both entries share (textures, speed, flags) but carry
+        # different per-polygon UVCoords.
+        entries = (
+            TextureAnimationEntry(
+                poly=0, tex_id=1, num_verts=3, anim_flags=0, identifier=0,
+                sequences=(TexAnimSequence(
+                    speed=100, flags=0, textures=(5, 6),
+                    uvcoords=(0, 0, 128, 0, 128, 128,
+                              10, 10, 20, 10, 20, 20)),)),
+            TextureAnimationEntry(
+                poly=1, tex_id=1, num_verts=3, anim_flags=0, identifier=0,
+                sequences=(TexAnimSequence(
+                    speed=100, flags=0, textures=(5, 6),
+                    uvcoords=(0, 0, 64, 128, 64, 64,
+                              1, 1, 2, 1, 2, 2)),)),
+        )
+        ctx = SimpleNamespace(import_materials=False, bmp_names={},
+                              tex_idx=None, level_hint="")
+        try:
+            created = _apply_textanim_uv_layers(
+                obj, entries, (1, 0), _shape_payloads(), ctx)
+            # One group, two frames -> two shared layers total.
+            self.assertEqual(created, 2)
+            layer = mesh.uv_layers["texanim_g0_0"]
+            uv_first = [tuple(layer.data[i].uv)
+                        for i in mesh.polygons[0].loop_indices]
+            uv_second = [tuple(layer.data[i].uv)
+                         for i in mesh.polygons[1].loop_indices]
+            self.assertAlmostEqual(uv_first[1][0], 128.5 / 128)
+            self.assertAlmostEqual(uv_second[1][0], 64.5 / 128)
         finally:
             bpy.data.objects.remove(obj, do_unlink=True)
             bpy.data.meshes.remove(mesh)

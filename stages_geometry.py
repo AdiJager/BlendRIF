@@ -264,12 +264,14 @@ def _poly_conv(mrgdt, merged_is_quad):
 
 
 def _apply_textanim_uv_layers(obj, entries, mrgdt, shape, ctx) -> int:
-    """Create one extra UV layer per TEXTANIM (sequence, frame).
+    """Create extra UV layers per TEXTANIM animation pattern.
 
-    Each layer copies the base UVMap and replaces the animated
-    polygons' UVs with that frame's UVCoords (converted with the
-    frame texture's size), mirroring SetupAnimatedTextures.
-    Returns the number of layers created."""
+    Entries sharing a (textures, speed, flags) signature are the
+    same animation cloned over many polygons, so one layer per
+    (signature, frame) is shared by all member entries. Each layer
+    copies the base UVMap and replaces the animated polygons' UVs
+    with that frame's UVCoords (converted with the frame texture's
+    size), mirroring SetupAnimatedTextures. Returns layers created."""
     if obj is None or not entries or obj.type != 'MESH' or obj.data is None:
         return 0
     mesh = obj.data
@@ -343,33 +345,42 @@ def _apply_textanim_uv_layers(obj, entries, mrgdt, shape, ctx) -> int:
 
     base_layer = mesh.uv_layers.active or mesh.uv_layers[0]
     base_uv = [tuple(d.uv) for d in base_layer.data]
-    created = 0
+
+    # Group (entry, sequence) pairs by animation signature in
+    # first-appearance order; one layer per (signature, frame).
+    groups: dict[tuple, list] = {}
     for entry in entries:
         targets = _targets(entry)
         if not targets:
             continue
-        for si, seq in enumerate(entry.sequences):
-            for fi in range(len(seq.textures)):
-                tex_w = tex_h = DEFAULT_TEX_SIZE
-                if ctx.import_materials:
-                    bm = bitmaps.get(seq.textures[fi]) if bitmaps else None
-                    if bm is not None:
-                        res = resolve_texture(ctx.tex_idx, bm.name,
-                                              bm.raw_name, ctx.level_hint)
-                        dims = png_dimensions(res.png) if res else None
-                        if dims:
-                            tex_w, tex_h = float(dims[0]), float(dims[1])
-                # Blender caps meshes at 8 UV layers (incl. the base
-                # UVMap): stop at the cap; props still carry all data.
-                if len(mesh.uv_layers) >= 8:
-                    return created
-                layer_name = f"texanim_{entry.poly}_{si}_{fi}"
-                layer = mesh.uv_layers.new(name=layer_name)
-                if layer is None:
-                    return created
-                data = layer.data
-                for li in range(len(data)):
-                    data[li].uv = base_uv[li]
+        for seq in entry.sequences:
+            sig = (seq.textures, seq.speed, seq.flags)
+            groups.setdefault(sig, []).append((entry, seq, targets))
+
+    created = 0
+    for gi, (sig, members) in enumerate(groups.items()):
+        textures = sig[0]
+        for fi in range(len(textures)):
+            tex_w = tex_h = DEFAULT_TEX_SIZE
+            if ctx.import_materials:
+                bm = bitmaps.get(textures[fi]) if bitmaps else None
+                if bm is not None:
+                    res = resolve_texture(ctx.tex_idx, bm.name,
+                                          bm.raw_name, ctx.level_hint)
+                    dims = png_dimensions(res.png) if res else None
+                    if dims:
+                        tex_w, tex_h = float(dims[0]), float(dims[1])
+            # Blender caps meshes at 8 UV layers (incl. the base
+            # UVMap): stop at the cap; props still carry all data.
+            if len(mesh.uv_layers) >= 8:
+                return created
+            layer = mesh.uv_layers.new(name=f"texanim_g{gi}_{fi}")
+            if layer is None:
+                return created
+            data = layer.data
+            for li in range(len(data)):
+                data[li].uv = base_uv[li]
+            for entry, seq, targets in members:
                 off = fi * 2 * entry.num_verts
                 for face_idx, n_uv in targets:
                     if face_idx >= len(mesh.polygons):
@@ -382,7 +393,7 @@ def _apply_textanim_uv_layers(obj, entries, mrgdt, shape, ctx) -> int:
                         v = seq.uvcoords[off + vi * 2 + 1]
                         data[loop_idx].uv = uv_to_blender(
                             float(u), float(v), tex_w, tex_h)
-                created += 1
+            created += 1
     return created
 
 

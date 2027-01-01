@@ -6,8 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.17] - 2027-01-01
+
 ### Added
 
+- **Grouped texture-animation UV layers.** Per-frame UV layers are
+  now shared by every polygon running the same animation pattern
+  (`texanim_g<group>_<frame>`), so the 8-layer limit no longer
+  eats frames of shapes whose many polygons repeat one pattern.
 - **Per-frame UV layers for animated textures.** Meshes with
   `TEXTANIM` gain extra UV layers (`texanim_<poly>_<seq>_<frame>`),
   each holding one animation frame's UV coordinates for the
