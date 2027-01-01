@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Spotlight orientation.** Spot lights (STDLIGHT with a spread
+  below 360 degrees) now keep the orientation stored in the file:
+  their objects are rotated to match the retail direction.
 - **Hierarchical character sequences.** Bones whose animation is
   stored as `OBANSEQS` hierarchies are now parsed (frames ordered
   by their reference numbers) and baked like `OBANALLS` ones;

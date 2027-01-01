@@ -17,6 +17,7 @@ STDLIGHT_MIN_SIZE = 76
 # STDLIGHT payload field offsets.
 STDLIGHT_OFF_NUMBER     = 0     # int32 light index
 STDLIGHT_OFF_LOC        = 4     # int32 x3 position
+STDLIGHT_OFF_ORIENT     = 16    # int32 x9 orientation matrix (1.0 = 65536)
 STDLIGHT_OFF_BRIGHTNESS = 52    # int32 brightness
 STDLIGHT_OFF_SPREAD     = 56    # int32 spot cone angle (degrees)
 STDLIGHT_OFF_RANGE      = 60    # int32 cutoff distance
@@ -35,6 +36,7 @@ class StdLight:
     colour: tuple[int, int, int]
     engine_flags: int
     local_flags: int
+    orientation: tuple[int, ...] = ()  # 9x int32 matrix (ONE_FIXED=65536)
 
 
 @dataclass
@@ -95,6 +97,7 @@ def parse_stdlight(data: bytes) -> StdLight | None:
         r = BinaryReader(data)
         r.seek(STDLIGHT_OFF_NUMBER);     light_number = r.i32()
         r.seek(STDLIGHT_OFF_LOC);        loc          = r.i32x3()
+        r.seek(STDLIGHT_OFF_ORIENT);     orient       = r.i32x9()
         r.seek(STDLIGHT_OFF_BRIGHTNESS); brightness   = r.i32()
         r.seek(STDLIGHT_OFF_SPREAD);     spread       = r.i32()
         r.seek(STDLIGHT_OFF_RANGE);      light_range  = r.i32()
@@ -109,7 +112,8 @@ def parse_stdlight(data: bytes) -> StdLight | None:
         return StdLight(light_number=light_number, location=loc,
                         brightness=brightness, spread=spread,
                         range=light_range, colour=(rr, gg, bb),
-                        engine_flags=engine_flags, local_flags=local_flags)
+                        engine_flags=engine_flags, local_flags=local_flags,
+                        orientation=tuple(orient))
     except (struct.error, IndexError) as e:
         log.warning(f"parse_stdlight: {type(e).__name__}: {e}")
         return None

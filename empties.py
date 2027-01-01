@@ -506,6 +506,12 @@ def create_lights_from_lightset(lightset_data, base, scale, collection) -> int:
             light_data.spot_blend = 0.5
         lo = bpy.data.objects.new(f"{base}_light_{n:03d}", light_data)
         lo.location = (vx * scale, vy * scale, vz * scale)
+        _q = _matrix_to_quat(p.orientation)
+        if _q is not None:
+            lo.rotation_mode = 'QUATERNION'
+            # _matrix_to_quat returns (x, y, z, w); Blender quaternions
+            # are (w, x, y, z).
+            lo.rotation_quaternion = Quaternion((_q[3], _q[0], _q[1], _q[2]))
         _apply_props(lo, {
             AVP_PROP_TYPE:       AVP_TYPE_LIGHT,
             AVP_PROP_LIGHT_NUMBER: p.light_number,
