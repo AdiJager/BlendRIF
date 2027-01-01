@@ -169,6 +169,11 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         description="Import pre-placed decals (AVPDECAL: scorch marks, "
                     "blood pools, bullet holes) as textured quads in the "
                     "Decals collection. On by default")
+    import_normals: bpy.props.BoolProperty(
+        name="Import Normals", default=True,
+        description="Use the mesh normals stored in the file "
+                    "(SHPVNORM/SHPPNORM) as custom split normals. "
+                    "On by default")
     import_alt_locations: bpy.props.BoolProperty(
         name="Import Alt. Locations", default=False,
         description="Create empties at alternate-location positions "
@@ -348,7 +353,8 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                  f"Objectives={'ON' if self.import_objectives else 'OFF'}, "
                  f"AltLoc={'ON' if self.import_alt_locations else 'OFF'}, "
                  f"ParGen={'ON' if self.import_particle_generators else 'OFF'}, "
-                 f"Decals={'ON' if self.import_decals else 'OFF'}")
+                 f"Decals={'ON' if self.import_decals else 'OFF'}, "
+                 f"Normals={'ON' if self.import_normals else 'OFF'}")
         log.info(f"Import Materials={'ON' if self.import_materials else 'OFF'}")
         log.info(f"Auto Smooth={'ON' if self.auto_smooth else 'OFF'}"
                  + (f" ({smooth_deg:.1f} deg)" if self.auto_smooth else ""))
@@ -507,6 +513,7 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             import_alt_locations=self.import_alt_locations,
             import_particle_generators=self.import_particle_generators,
             import_decals=self.import_decals,
+            import_normals=self.import_normals,
             placed_positions=scan.placed_positions,
             all_objects=scan.all_obj_headers,
             level_hint=scan.level_name,

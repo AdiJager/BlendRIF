@@ -43,6 +43,7 @@ from .geometry import build_mesh, quat_to_mat, is_identity_quat
 from .utils import sanitize, apply_axis, log
 from .parsers.shapes import (
     ShpHead, ObjHead, parse_shphead1, parse_objhead1, parse_shpextfl,
+    parse_shppnorm, parse_shpvnorm,
 )
 from .rif_loader import count_verts
 
@@ -85,6 +86,7 @@ class ImportContext:
     import_alt_locations: bool = False
     import_particle_generators: bool = False
     import_decals: bool = True
+    import_normals: bool = True
     placed_positions: dict = field(default_factory=dict)
     all_objects: list = field(default_factory=list)   # list[ObjHead]
     warnings: list = field(default_factory=list)
@@ -185,6 +187,10 @@ def process_shape(shape: ShapeGroup, obj: ObjHead | None, idx: int,
     char_quat: Quaternion | None = None
     game_loc: tuple[float, float, float] | None = None
     game_quat: Quaternion | None = None
+    # Linear part of the vertex transform, for source normals:
+    # axis conversion only (object rotation is separate), composed
+    # with the baked rotation in the legacy branch below.
+    normal_matrix = _R_AXIS_MAT3
 
     # Unplaced resources use the global-only resource scale (see the
     # ImportContext field); everything else uses the combined scale.
@@ -211,6 +217,7 @@ def process_shape(shape: ShapeGroup, obj: ObjHead | None, idx: int,
             return (vx * eff_scale, vy * eff_scale, vz * eff_scale)
 
         do_center = False
+        normal_matrix = Matrix.Identity(3)
 
         vx, vy, vz = apply_axis(ox, oy, oz)
         char_loc = (vx * ctx.scale, vy * ctx.scale, vz * ctx.scale)
@@ -243,6 +250,8 @@ def process_shape(shape: ShapeGroup, obj: ObjHead | None, idx: int,
         has_rot = not is_identity_quat(quat)
         rot_mat = (quat_to_mat(*quat)
                    if (ctx.use_rotation and has_rot) else None)
+        if rot_mat is not None:
+            normal_matrix = _R_AXIS_MAT3 @ rot_mat
 
         # Transform vertices to world space: rotate, translate, axis-
         # swap, scale.
@@ -280,7 +289,12 @@ def process_shape(shape: ShapeGroup, obj: ObjHead | None, idx: int,
         mat_timing=mat_t,
         import_materials=ctx.import_materials,
         cull_backfaces=ctx.cull_backfaces,
-        tex_stats=ctx.tex_stats)
+        tex_stats=ctx.tex_stats,
+        vnrm=(parse_shpvnorm(shape.vnrm)
+              if ctx.import_normals and shape.vnrm else None),
+        pnrm=(parse_shppnorm(shape.pnrm)
+              if ctx.import_normals and shape.pnrm else None),
+        normal_matrix=normal_matrix)
     if timings is not None:
         elapsed = time.perf_counter() - t0
         mat_elapsed = mat_t[0]

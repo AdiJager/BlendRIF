@@ -56,7 +56,7 @@ from .parsers.bitmaps import (
 )
 from .parsers.shapes import (
     parse_shphead1, parse_objhead1, parse_shpmorph, parse_shpmrgdt,
-    parse_shppcinf, parse_textanim,
+    parse_shppcinf, parse_shppnorm, parse_shpvnorm, parse_textanim,
 )
 from .parsers.lights import parse_plobjlit
 from .parsers.level_track import parse_traksoun
@@ -200,6 +200,8 @@ class ScanResult:
     shape_pcinfo: list = field(default_factory=list)    # per shape: PolyChangeInfo|None
     shape_textanim: list = field(default_factory=list)  # per shape: tuple[TextureAnimationEntry,...]|None
     shape_mrgdt: list = field(default_factory=list)     # per shape: tuple[int,...]|None
+    shape_vnrm: list = field(default_factory=list)      # per shape: tuple[vec3f,...]|None
+    shape_pnrm: list = field(default_factory=list)      # per shape: tuple[vec3f,...]|None
     shmpnam_entries: list = field(default_factory=list)  # list[ExternalShapeBmps]
     # Flattened level-environment props for the main collection
     # (avp_env_<chunk>_<field> -> value); first occurrence per chunk.
@@ -425,6 +427,14 @@ class RifScanner:
         ]
         scan.shape_mrgdt = [
             parse_shpmrgdt(g.mrgdt) if g.mrgdt else None
+            for g in scan.shapes
+        ]
+        scan.shape_vnrm = [
+            parse_shpvnorm(g.vnrm) if g.vnrm else None
+            for g in scan.shapes
+        ]
+        scan.shape_pnrm = [
+            parse_shppnorm(g.pnrm) if g.pnrm else None
             for g in scan.shapes
         ]
 

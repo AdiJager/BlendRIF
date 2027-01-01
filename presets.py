@@ -57,6 +57,7 @@ def apply_preset(self, context):
         self.import_alt_locations = False
         self.import_particle_generators = False
         self.import_decals = True
+        self.import_normals = True
     elif p == "FAST":
         self.auto_smooth = False
         self.animate_objects = False
@@ -85,6 +86,7 @@ def apply_preset(self, context):
         self.import_alt_locations = False
         self.import_particle_generators = False
         self.import_decals = True
+        self.import_normals = True
     elif p == "DEBUG":
         self.auto_smooth = False
         self.animate_objects = False
@@ -113,3 +115,4 @@ def apply_preset(self, context):
         self.import_alt_locations = True
         self.import_particle_generators = True
         self.import_decals = True
+        self.import_normals = True

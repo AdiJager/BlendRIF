@@ -51,6 +51,8 @@ class ShapeGroup:
     pcinf: bytes | None = None      # SHPPCINF payload
     textanim: bytes | None = None   # TEXTANIM payload
     mrgdt: bytes | None = None      # SHPMRGDT payload
+    vnrm: bytes | None = None       # SHPVNORM payload
+    pnrm: bytes | None = None       # SHPPNORM payload
 
 
 @dataclass
@@ -251,6 +253,8 @@ def collect_rebshape(decoded: bytes,
             pcinf=_first(g.get(Chunk.SHPPCINF)),
             textanim=_first(g.get(Chunk.TEXTANIM)),
             mrgdt=_first(g.get(Chunk.SHPMRGDT)),
+            vnrm=_first(g.get(Chunk.SHPVNORM)),
+            pnrm=_first(g.get(Chunk.SHPPNORM)),
         )
         for g in raw_groups
     ]

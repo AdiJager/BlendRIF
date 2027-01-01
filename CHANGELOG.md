@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2027-01-01
+
+### Added
+
+- **Source normals.** Meshes now use the normals stored in the
+  file (`SHPVNORM` per-vertex, `SHPPNORM` per-polygon) as custom
+  split normals, transformed with the geometry. Gated by the new
+  **Import Normals** option (on by default).
+
 ## [1.8.17] - 2027-01-01
 
 ### Added

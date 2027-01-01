@@ -22,7 +22,7 @@ import struct
 import time
 
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 from .chunks import ShapeGroup
 from .config import (
@@ -220,7 +220,7 @@ def build_mesh(shape: ShapeGroup, base, name, scale, bitmaps, tex_index,
                mat_timing: list | None = None,
                import_materials: bool = True,
                cull_backfaces: bool = True,
-               tex_stats=None):
+               tex_stats=None, vnrm=None, pnrm=None, normal_matrix=None):
     """Build a Blender mesh from a ShapeGroup; returns (mesh, mats, loc) or None."""
     if mat_timing is not None:
         mat_timing[0] = 0.0
@@ -243,7 +243,27 @@ def build_mesh(shape: ShapeGroup, base, name, scale, bitmaps, tex_index,
     faces, fmat, fuv, fflags = [], [], [], []
     mat_lookup, mat_names, mat_objs = {}, [], []
 
-    for poly in polys:
+    # Source normals (SHPVNORM per-vertex, SHPPNORM per-polygon),
+    # transformed by the same linear part as the vertices. Vertex
+    # normals win per loop; polygon normals are the fallback.
+    _want_normals = vnrm is not None or pnrm is not None
+    fnorm: list = []
+
+    def _loop_normal(vert_idx, p_idx):
+        n = None
+        if vnrm is not None and 0 <= vert_idx < len(vnrm):
+            n = vnrm[vert_idx]
+        elif pnrm is not None and 0 <= p_idx < len(pnrm):
+            n = pnrm[p_idx]
+        if n is None:
+            return None
+        vec = Vector(n)
+        if normal_matrix is not None:
+            vec = normal_matrix @ vec
+        ln = vec.length
+        return tuple(vec / ln) if ln > 1e-12 else None
+
+    for poly_idx, poly in enumerate(polys):
         if poly["num_verts"] < 3:
             continue
         v = poly["verts"]
@@ -333,15 +353,21 @@ def build_mesh(shape: ShapeGroup, base, name, scale, bitmaps, tex_index,
             faces.append((v[0], v[1], v[2]))
             fmat.append(slot)
             fuv.append(puv[:3] if len(puv) >= 3 else [])
+            if _want_normals:
+                fnorm.extend(_loop_normal(v[k], poly_idx) for k in range(3))
         elif poly["num_verts"] == 4:
             faces.append((v[0], v[1], v[2]))
             fmat.append(slot)
             fuv.append([puv[0], puv[1], puv[2]] if len(puv) >= 4 else
                        (puv[:3] if len(puv) >= 3 else []))
+            if _want_normals:
+                fnorm.extend(_loop_normal(v[k], poly_idx) for k in range(3))
             faces.append((v[0], v[2], v[3]))
             fmat.append(slot)
             fuv.append([puv[0], puv[2], puv[3]] if len(puv) >= 4 else
                        (puv[:3] if len(puv) >= 3 else []))
+            if _want_normals:
+                fnorm.extend(_loop_normal(v[k], poly_idx) for k in (0, 2, 3))
 
     if not faces:
         return None
@@ -379,6 +405,25 @@ def build_mesh(shape: ShapeGroup, base, name, scale, bitmaps, tex_index,
             else:
                 ext((0.0, 0.0, 0.0, 0.0, 0.0, 0.0))
         uv_layer.data.foreach_set("uv", flat_uvs)
+
+    if _want_normals and fnorm:
+        # Fill gaps (missing/zero source normals) with the geometric
+        # face normal Blender computed, then set custom split normals.
+        _flat_normals: list = []
+        _fi = 0
+        for _poly in mesh.polygons:
+            _fn = tuple(_poly.normal)
+            for _li in _poly.loop_indices:
+                _n = fnorm[_fi] if _fi < len(fnorm) else None
+                _fi += 1
+                _flat_normals.append(_n if _n is not None else _fn)
+        if vnrm:
+            for _poly in mesh.polygons:
+                _poly.use_smooth = True
+        try:
+            mesh.normals_split_custom_set(_flat_normals)
+        except (AttributeError, TypeError, ValueError) as _e:
+            log.debug(f"    custom normals not applied: {_e}")
 
     # Optional pivot centering: move the geometry's center to the object origin.
     obj_loc = (0.0, 0.0, 0.0)

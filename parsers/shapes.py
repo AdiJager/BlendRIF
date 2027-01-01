@@ -281,6 +281,31 @@ def parse_shpmrgdt(data: bytes) -> tuple[int, ...] | None:
         return None
 
 
+def _parse_vec3f_array(data: bytes) -> tuple[tuple[float, float, float], ...] | None:
+    """Array of 3xfloat vectors (SHPVNORM/SHPPNORM payloads,
+    SHPCHUNK.CPP:670-799). Incomplete trailing bytes are ignored,
+    mirroring the game's size/12 count."""
+    if len(data) < 12:
+        return None
+    n = len(data) // 12
+    try:
+        vals = struct.unpack(f"<{3 * n}f", data[:12 * n])
+    except struct.error:
+        return None
+    return tuple((vals[3 * i], vals[3 * i + 1], vals[3 * i + 2])
+                 for i in range(n))
+
+
+def parse_shpvnorm(data: bytes) -> tuple[tuple[float, float, float], ...] | None:
+    """Parse an SHPVNORM payload: per-vertex normals (game floats)."""
+    return _parse_vec3f_array(data)
+
+
+def parse_shppnorm(data: bytes) -> tuple[tuple[float, float, float], ...] | None:
+    """Parse an SHPPNORM payload: per-polygon normals (game floats)."""
+    return _parse_vec3f_array(data)
+
+
 @dataclass
 class SubShapeHead:
     """Header of one morph-target sub-shape (SUBSHPHD)."""
@@ -332,6 +357,8 @@ def _subshape_group(data: bytes) -> ShapeGroup:
     pcinf = None
     textanim = None
     mrgdt = None
+    vnrm = None
+    pnrm = None
     sub = parse_chunks(data, quiet=True)
     if sub is None:
         return ShapeGroup()
@@ -350,12 +377,17 @@ def _subshape_group(data: bytes) -> ShapeGroup:
             textanim = cdata
         elif cid == Chunk.SHPMRGDT:
             mrgdt = cdata
+        elif cid == Chunk.SHPVNORM:
+            vnrm = cdata
+        elif cid == Chunk.SHPPNORM:
+            pnrm = cdata
         elif cid == Chunk.SHPFNAME:
             text = cdata.split(b"\x00")[0].decode("latin-1").strip()
             shape_name = text or None
     return ShapeGroup(head=head, raw_verts=raw, polys=polys,
                       uvcrds=uvs, ext_fl=None, shape_name=shape_name,
-                      pcinf=pcinf, textanim=textanim, mrgdt=mrgdt)
+                      pcinf=pcinf, textanim=textanim, mrgdt=mrgdt,
+                      vnrm=vnrm, pnrm=pnrm)
 
 
 def parse_shpmorph(data: bytes) -> list[ShapeGroup]:

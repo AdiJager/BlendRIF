@@ -19,6 +19,7 @@ from .shapes import (
     parse_shphead1, parse_objhead1, parse_shpextfl,
     parse_subshphead, parse_shpmorph, parse_shpcentr, parse_shppcinf,
     TexAnimSequence, TextureAnimationEntry, parse_textanim, parse_shpmrgdt,
+    parse_shpvnorm, parse_shppnorm,
 )
 from .bitmaps import (
     BitmapEntry, ImageDescriptor, MatchImgRule, MatchImg, ClrLookp,
@@ -83,7 +84,7 @@ __all__ = [
     "parse_subshphead", "parse_shpmorph", "parse_shpcentr",
     "PolyChangeInfo", "parse_shppcinf",
     "TexAnimSequence", "TextureAnimationEntry", "parse_textanim",
-    "parse_shpmrgdt",
+    "parse_shpmrgdt", "parse_shpvnorm", "parse_shppnorm",
     # bitmaps
     "BitmapEntry", "ImageDescriptor", "MatchImgRule", "MatchImg", "ClrLookp",
     "parse_bitmap_list", "parse_image_descriptor", "parse_matchimg",
