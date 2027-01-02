@@ -292,6 +292,13 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
                     "speed. Also synced to scene.render.fps, so changing "
                     "this value changes preview speed for both character "
                     "and level animations")
+    bake_morphs: bpy.props.BoolProperty(
+        name="Bake Morphs", default=True,
+        description="Animate placed parent meshes through their morph "
+                    "targets (FRMMORPH segments) as shape-key animation. "
+                    "Morph target meshes are only imported with "
+                    "Import Morph (Data section); the bake itself is "
+                    "independent of that option")
     animate_characters: bpy.props.BoolProperty(
         name="Animate Characters", default=True,
         description="Bake OBANALLS character animation sequences (avp_huds/"
@@ -514,6 +521,8 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
             import_particle_generators=self.import_particle_generators,
             import_decals=self.import_decals,
             import_normals=self.import_normals,
+            bake_morphs=self.bake_morphs,
+            animation_fps=self.animation_fps,
             placed_positions=scan.placed_positions,
             all_objects=scan.all_obj_headers,
             level_hint=scan.level_name,
@@ -554,9 +563,9 @@ class IMPORT_OT_avp_rif(bpy.types.Operator):
         if scan.char_bones:
             state["timings"]["Stage 1c CharHier"] = time.perf_counter() - t
 
-        if self.import_morph and scan.morph_groups:
+        if scan.morph_groups:
             t = time.perf_counter()
-            run_stage_morph(scan, ctx, counters, cols["morphs"])
+            run_stage_morph(scan, ctx, counters, cols.get("morphs"))
             state["timings"]["Stage 1d Morph"] = time.perf_counter() - t
 
         if scan.shape_frags:

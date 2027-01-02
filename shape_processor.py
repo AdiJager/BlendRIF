@@ -87,6 +87,8 @@ class ImportContext:
     import_particle_generators: bool = False
     import_decals: bool = True
     import_normals: bool = True
+    bake_morphs: bool = True
+    animation_fps: int = 60
     placed_positions: dict = field(default_factory=dict)
     all_objects: list = field(default_factory=list)   # list[ObjHead]
     warnings: list = field(default_factory=list)

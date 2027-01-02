@@ -94,6 +94,8 @@ def print_summary(op, scan, state, counters, ctx):
         log.info(f"  Morph targets:        {counters.morph}"
                  + (f"  [{counters.morph_skipped} skipped: parent not placed]"
                     if counters.morph_skipped else ""))
+    if counters.morph_baked:
+        log.info(f"  Morphs baked:         {counters.morph_baked} parent(s)")
     if scan.frag_types or counters.frag_inline or counters.frag_inline_skipped:
         n_refs = sum(len(r.refs) for r in scan.frag_resolutions)
         n_unresolved = sum(len(r.unresolved) for r in scan.frag_resolutions)

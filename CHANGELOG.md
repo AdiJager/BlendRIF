@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Baked morph animation.** Placed parents now animate through
+  their morph targets along the `FRMMORPH` segments (shape keys
+  from the target geometry, segment timing from the stored
+  speed), gated by the new **Bake Morphs** option (Animation
+  section, on by default). Morph targets remain available as
+  reference meshes with Import Morph, and the segment data is
+  always recorded as `avp_morph_*` properties on the parent.
 - **Spotlight orientation.** Spot lights (STDLIGHT with a spread
   below 360 degrees) now keep the orientation stored in the file:
   their objects are rotated to match the retail direction.

@@ -50,12 +50,14 @@ from mathutils import Matrix, Quaternion, Vector
 
 from dataclasses import dataclass
 
-from .config import OBJECT_FLAG_MODULE_OBJECT, PICKUP_IOT_TYPES
+from .config import OBJECT_FLAG_MODULE_OBJECT, PICKUP_IOT_TYPES, PivotMode
 from .empties import (
     frag_sound_props, placed_strategy_props, plobjlit_props, switch_props,
 )
 from .parsers.fragments import registered_shape_name
-from .parsers.shapes import parse_shpmrgdt, parse_shppcinf, parse_textanim
+from .parsers.shapes import (
+    parse_shpmrgdt, parse_shppcinf, parse_subshphead, parse_textanim,
+)
 from .parsers.strategies import (
     AreaSwitch, BinSwitch, DeathVolume, LinkSwitch, MultiSwitch, SwitchDoor,
 )
@@ -74,7 +76,8 @@ from .props import (
     AVP_PROP_MOD_FLAGS, AVP_PROP_NOTES, AVP_PROP_OBJ_FLAGS,
     AVP_PROP_MRGDT, AVP_PROP_PICKUP_TYPE, AVP_PROP_POLY_CHANGES,
     AVP_PROP_POLY_ORIG_VERTS, AVP_PROP_TEXTANIM_COUNT,
-    AVP_PROP_TEXTANIM_PREFIX,
+    AVP_PROP_TEXTANIM_PREFIX, AVP_PROP_MORPH_FLAGS_F, AVP_PROP_MORPH_SPEED,
+    AVP_PROP_MORPH_SEGMENTS, AVP_PROP_MORPH_TARGET_COUNT,
     AVP_PROP_RESOURCE_NAME,
     AVP_PROP_SHAPE_ID, AVP_PROP_SHAPE_FLAGS, AVP_PROP_SHAPE_LOCK_USER,
     AVP_PROP_SHAPE_VERSION, AVP_PROP_STRAT_TYPE,
@@ -83,8 +86,8 @@ from .props import (
     AVP_TYPE_FRAGMENT, AVP_TYPE_MORPH, AVP_TYPE_NAMED_RESOURCE,
 )
 from .geometry import (
-    DEFAULT_TEX_SIZE, extract_polygons, extract_vertices, png_dimensions,
-    uv_to_blender,
+    DEFAULT_TEX_SIZE, extract_polygons, extract_vertices, is_identity_quat,
+    png_dimensions, quat_to_mat, uv_to_blender,
 )
 from .materials import resolve_texture
 from .shape_processor import _effective_bitmaps, process_shape
@@ -727,20 +730,134 @@ def run_stage_geometry(scan, ctx, stats, geometry_collection,
     return sub_timings
 
 
+def _morph_xform(oh, ctx):
+    """Vertex transform mirroring process_shape branches, for placing
+    morph-target vertices into the parent mesh's local space."""
+    scale = ctx.scale
+    if ctx.character_mode:
+        return lambda v: (float(v[0]) * scale, float(v[1]) * scale,
+                          float(v[2]) * scale)
+    if ctx.pivot_mode == PivotMode.GAME_PIVOT:
+        def xf(v):
+            ax, ay, az = apply_axis(float(v[0]), float(v[1]), float(v[2]))
+            return (ax * scale, ay * scale, az * scale)
+        return xf
+    quat = oh.quat if oh is not None else (0.0, 0.0, 0.0, 1.0)
+    pos = oh.pos if oh is not None else (0, 0, 0)
+    rot_mat = (quat_to_mat(*quat)
+               if (ctx.use_rotation and not is_identity_quat(quat)) else None)
+
+    def xf(v):
+        vx, vy, vz = float(v[0]), float(v[1]), float(v[2])
+        if rot_mat is not None:
+            vec = rot_mat @ Vector((vx, vy, vz))
+            vx, vy, vz = vec.x, vec.y, vec.z
+        vx += pos[0]
+        vy += pos[1]
+        vz += pos[2]
+        ax, ay, az = apply_axis(vx, vy, vz)
+        return (ax * scale, ay * scale, az * scale)
+    return xf
+
+
+def _resolve_morph_segments(frames_data, subs):
+    """Resolve FRMMORPH segment file-id pairs to sub indices
+    (-1 = parent shape). Unresolvable segments are dropped."""
+    id_to_idx: dict[int, int] = {}
+    for i, sub in enumerate(subs):
+        hdr = parse_subshphead(sub.head) if sub.head else None
+        if hdr is not None:
+            id_to_idx[hdr.file_id_num] = i
+    out = []
+    for s1, s2, spare in frames_data.segments:
+        a = -1 if s1 == -1 else id_to_idx.get(s1)
+        b = -1 if s2 == -1 else id_to_idx.get(s2)
+        if a is not None and b is not None:
+            out.append((a, b, spare))
+    return out
+
+
+def _apply_morph_frame_props(obj, frames_data, resolved, target_count):
+    """Record FRMMORPH control data on the parent mesh."""
+    _set_prop(obj, AVP_PROP_MORPH_FLAGS_F, frames_data.a_flags)
+    _set_prop(obj, AVP_PROP_MORPH_SPEED, frames_data.a_speed)
+    flat: list[int] = []
+    for a, b, spare in resolved:
+        flat.extend((a, b, spare))
+    _set_prop(obj, AVP_PROP_MORPH_SEGMENTS, tuple(flat))
+    _set_prop(obj, AVP_PROP_MORPH_TARGET_COUNT, target_count)
+
+
+def _bake_parent_morph(obj, grp, frames_data, resolved, xform, fps) -> bool:
+    """Bake morph targets as shape keys on the parent mesh and
+    animate their values along the FRMMORPH segments.
+
+    Targets whose vertex count differs from the parent mesh are
+    skipped (none exist in retail). Segment duration follows the
+    game's fixed-point speed (65536 == 1 segment/second nominal).
+    """
+    mesh = obj.data
+    if mesh is None or not resolved:
+        return False
+    if mesh.shape_keys is None:
+        obj.shape_key_add(name="Basis", from_mix=False)
+    keys: dict[int, object] = {}
+    for idx, sub in enumerate(grp.subs):
+        if not sub.raw_verts:
+            continue
+        verts = extract_vertices(sub.raw_verts)
+        if len(verts) != len(mesh.vertices):
+            continue
+        kb = obj.shape_key_add(name=f"morph{idx}", from_mix=False)
+        kb.name = f"morph{idx}"
+        for i, v in enumerate(verts):
+            kb.data[i].co = xform(v)
+        keys[idx] = kb
+    if not keys:
+        return False
+    speed_norm = (frames_data.a_speed / 65536.0
+                  if frames_data.a_speed and frames_data.a_speed > 0 else 1.0)
+    seg_frames = max(1, int(round(fps / speed_norm)))
+
+    def _state_keyframe(frame_no, active):
+        for i, kb in keys.items():
+            kb.value = 1.0 if i == active else 0.0
+            kb.keyframe_insert("value", frame=frame_no)
+
+    frame = 1
+    for a, b, _spare in resolved:
+        _state_keyframe(frame, a)
+        frame += seg_frames
+        _state_keyframe(frame, b)
+    try:
+        from .char_baker import _iter_action_fcurves
+        _sk = mesh.shape_keys
+        ad = _sk.animation_data if _sk is not None else None
+        if ad is not None and ad.action is not None:
+            for fc in _iter_action_fcurves(ad.action):
+                for kp in fc.keyframe_points:
+                    kp.interpolation = 'LINEAR'
+    except Exception:
+        pass
+    scene = bpy.context.scene
+    if scene.frame_end < frame:
+        scene.frame_end = frame
+    return True
+
+
 def run_stage_morph(scan, ctx, counters, morph_collection):
-    """Import morph-target geometry (SHPMORPH > SUBSHAPE).
+    """Morph targets (SHPMORPH > SUBSHAPE) and FRMMORPH bake.
 
-    Off unless the operator's "Import Morph" option (Data section) is on:
-    the targets are alternate geometry the game blends to (door and hatch
-    states), never drawn as objects on their own, so importing them by
-    default would add hidden duplicates to every level.
+    Reference meshes: only when the operator's "Import Morph"
+    option (Data section) is on - the targets are alternate
+    geometry the game blends to (door and hatch states), never
+    drawn as objects on their own, so importing them by default
+    would add hidden duplicates to every level. They reuse the
+    parent placement and land in `<level>_Morphs`.
 
-    Each target reuses its parent shape's placement - a morph target is
-    expressed in the same local space as the shape that owns it - and is
-    marked with `avp_type = "morph"` plus its parent tag and index. The
-    meshes go into the dedicated `<level>_Morphs` collection so they stay
-    separate from the level geometry. Targets whose parent has no
-    placement in the level are skipped.
+    Regardless of that option, placed parents receive the
+    FRMMORPH data as properties and (with Bake Morphs on) an
+    animated shape-key bake of the targets.
     """
     if not scan.morph_groups:
         return
@@ -752,9 +869,16 @@ def run_stage_morph(scan, ctx, counters, morph_collection):
     by_tag: dict[str, object] = {
         oh.tag.lower(): oh for oh in scan.all_obj_headers if oh.tag
     }
+    objs_by_tag: dict[str, object] = {}
+    for _o in bpy.data.objects:
+        _t = _o.get("avp_tag")
+        if _t is not None:
+            objs_by_tag.setdefault(_t, _o)
+
     n_ok = 0
     n_skipped = 0
     n_failed = 0
+    n_baked = 0
     idx = 0
     for grp in scan.morph_groups:
         placement = None
@@ -763,6 +887,24 @@ def run_stage_morph(scan, ctx, counters, morph_collection):
             placement = placed_list[0]
         elif grp.parent_tag:
             placement = by_tag.get(grp.parent_tag.lower())
+        placements_all = placed_list or ([placement] if placement else [])
+
+        # Parent props + bake (independent of reference meshes).
+        if grp.frames is not None:
+            resolved = _resolve_morph_segments(grp.frames, grp.subs)
+            for oh in placements_all:
+                parent_obj = objs_by_tag.get(oh.tag) if oh.tag else None
+                if parent_obj is None or parent_obj.type != 'MESH':
+                    continue
+                _apply_morph_frame_props(parent_obj, grp.frames, resolved,
+                                         len(grp.subs))
+                if ctx.bake_morphs and resolved and _bake_parent_morph(
+                        parent_obj, grp, grp.frames, resolved,
+                        _morph_xform(oh, ctx), ctx.animation_fps):
+                    n_baked += 1
+
+        if morph_collection is None:
+            continue
         if placement is None:
             n_skipped += len(grp.subs)
             log.debug(f"  [{grp.parent_tag or grp.parent_shape_id}] "
@@ -806,8 +948,12 @@ def run_stage_morph(scan, ctx, counters, morph_collection):
 
     counters.morph = n_ok
     counters.morph_skipped = n_skipped
-    log.info(f"  Imported {n_ok} morph target(s) into "
-             f"{morph_collection.name}")
+    counters.morph_baked += n_baked
+    if morph_collection is not None:
+        log.info(f"  Imported {n_ok} morph target(s) into "
+                 f"{morph_collection.name}")
+    if n_baked:
+        log.info(f"  Baked morph animation on {n_baked} parent(s)")
     if n_skipped:
         log.info(f"  Skipped: {n_skipped} (parent shape not placed)")
     if n_failed:

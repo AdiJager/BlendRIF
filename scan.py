@@ -56,7 +56,8 @@ from .parsers.bitmaps import (
 )
 from .parsers.shapes import (
     parse_shphead1, parse_objhead1, parse_shpmorph, parse_shpmrgdt,
-    parse_shppcinf, parse_shppnorm, parse_shpvnorm, parse_textanim,
+    parse_frmmorph, parse_shppcinf, parse_shppnorm, parse_shpvnorm,
+    parse_textanim,
 )
 from .parsers.lights import parse_plobjlit
 from .parsers.level_track import parse_traksoun
@@ -170,6 +171,7 @@ class MorphGroup:
     parent_tag: str = ""                # SHPHEAD1 tag of the parent shape
     parent_shape_id: int = -1           # SHPHEAD1 file_id_num of the parent
     subs: list = field(default_factory=list)   # list[ShapeGroup]
+    frames: object = None                      # MorphFrameData | None (FRMMORPH)
 
 
 @dataclass
@@ -882,9 +884,15 @@ class RifScanner:
             for morph_payload in grp.get(Chunk.SHPMORPH, []):
                 subs = parse_shpmorph(morph_payload)
                 if subs:
+                    frames = None
+                    for _cid, _cdata in parse_chunks(
+                            morph_payload, quiet=True) or []:
+                        if _cid == Chunk.FRMMORPH:
+                            frames = parse_frmmorph(_cdata)
+                            break
                     scan.morph_groups.append(MorphGroup(
                         parent_tag=tag, parent_shape_id=shape_id,
-                        subs=subs))
+                        subs=subs, frames=frames))
         if scan.morph_groups:
             n_subs = sum(len(g.subs) for g in scan.morph_groups)
             log.info(f"MORPH: {n_subs} target(s) in "

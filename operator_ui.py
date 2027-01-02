@@ -66,6 +66,7 @@ def draw_operator_panels(op, layout):
     box.prop(op, "animate_objects")
     row = box.row(); row.enabled = op.animate_objects
     row.prop(op, "animation_fps")
+    box.prop(op, "bake_morphs")
     box.prop(op, "animate_characters")
     row = box.row(); row.enabled = op.animate_characters
     row.prop(op, "char_anim_limit")

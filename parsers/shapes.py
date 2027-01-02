@@ -307,6 +307,34 @@ def parse_shppnorm(data: bytes) -> tuple[tuple[float, float, float], ...] | None
 
 
 @dataclass
+class MorphFrameData:
+    """FRMMORPH payload (SHPCHUNK.CPP:2315-2338): morph controller
+    flags/speed plus segments (from_id, to_id, spare); ids are
+    subshape file_id_num values, -1 meaning the parent shape."""
+    a_flags: int
+    a_speed: int
+    segments: tuple[tuple[int, int, int], ...] = ()
+
+
+def parse_frmmorph(data: bytes) -> MorphFrameData | None:
+    """Parse a FRMMORPH payload; None when malformed/truncated."""
+    if len(data) < 12:
+        return None
+    try:
+        a_flags, a_speed, num_frames = struct.unpack_from("<iii", data, 0)
+    except struct.error:
+        return None
+    if num_frames < 0 or num_frames > 100000 \
+            or len(data) < 12 + 12 * num_frames:
+        return None
+    segments = tuple(
+        struct.unpack_from("<iii", data, 12 + 12 * i)
+        for i in range(num_frames))
+    return MorphFrameData(a_flags=a_flags, a_speed=a_speed,
+                          segments=segments)
+
+
+@dataclass
 class SubShapeHead:
     """Header of one morph-target sub-shape (SUBSHPHD)."""
     flags: int

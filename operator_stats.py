@@ -45,6 +45,7 @@ class ImportCounters:
     waypoints: int = 0          # Alien WAYPOINT navigation volumes
     morph: int = 0              # morph-target meshes imported (Stage 1d)
     morph_skipped: int = 0      # morph targets whose parent is not placed
+    morph_baked: int = 0        # parents with baked morph animation (Stage 1d)
     frag_inline: int = 0        # inline SHPFRAGS subshape meshes (Stage 1e)
     frag_inline_skipped: int = 0  # inline subs skipped (off/typed/unplaced)
     sw_virtual: int = 0         # virtual switch objects (Stage 3b)
