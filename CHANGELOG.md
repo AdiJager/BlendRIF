@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Import options layout.** Import Normals and Import Decals now
   sit in the Geometry section of the import panel.
 
+### Fixed
+
+- **Spot lights follow the omni flag.** Lights are now classified
+  by the engine omni flag instead of the spread value range, and
+  the spot cone width converts the stored half-angle (4096 units
+  per turn) to Blender's whole-cone angle. 261 retail lights that
+  opened as omni now open as spots with their proper cones.
+
 ### Added
 
 - **Baked morph animation.** Placed parents now animate through

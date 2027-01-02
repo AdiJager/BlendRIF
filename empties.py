@@ -493,8 +493,13 @@ def create_lights_from_lightset(lightset_data, base, scale, collection) -> int:
             continue
         vx, vy, vz = apply_axis(*p.location)
         spread = p.spread
-        # Spread in (0, 360) means spot; 0 or >=360 means point.
-        is_spot = 0 < spread < 360
+        # Spot vs omni comes from the engine omni flag (LFlag_Omni
+        # 0x004), not from the spread value: spread is stored in
+        # 4096 units per full turn as the cone's half-angle, so
+        # degrees-range checks misclassify nearly every spot
+        # (issue #2; verified on retail: 261 spots by flag vs 2
+        # by the old 0..360 spread test).
+        is_spot = not (p.engine_flags & 0x004)
         light_data = bpy.data.lights.new(f"{base}_light_{n:03d}",
                                          type='SPOT' if is_spot else 'POINT')
         light_data.energy = max(0.0, p.brightness / 65536.0) * 100.0
@@ -502,7 +507,9 @@ def create_lights_from_lightset(lightset_data, base, scale, collection) -> int:
         light_data.color = (r / 255.0, g / 255.0, b / 255.0)
         light_data.cutoff_distance = p.range * scale if p.range > 0 else 10.0
         if is_spot:
-            light_data.spot_size = math.radians(spread)
+            # Half-angle in 4096-per-turn units -> whole cone, clamped.
+            _size = math.radians(2.0 * spread * 360.0 / 4096.0)
+            light_data.spot_size = max(0.01, min(math.pi, _size))
             light_data.spot_blend = 0.5
         lo = bpy.data.objects.new(f"{base}_light_{n:03d}", light_data)
         lo.location = (vx * scale, vy * scale, vz * scale)
