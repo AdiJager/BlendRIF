@@ -82,6 +82,17 @@ def _polygon_corners(slots) -> list | None:
     return verts
 
 
+def polygon_triangles(verts) -> list:
+    """Return the triangles of a polygon, as places in its list of corners.
+
+    A few polygons name one corner twice: four corners with the last one the
+    first again, or a triangle squeezed to a line. Such a triangle has no area,
+    and Blender crashes when it is given normals for it, so it is left out.
+    """
+    return [places for places in ((0, 1, 2), (0, 2, 3))[:len(verts) - 2]
+            if len({verts[k] for k in places}) == 3]
+
+
 def extract_polygons(data: bytes):
     """Parse a SHPPOLYS payload into a list of polygon dictionaries.
 
@@ -348,26 +359,14 @@ def build_mesh(shape: ShapeGroup, base, name, scale, bitmaps, tex_index,
             flags -= 0x100000000   # attributes hold signed integers
 
         # Triangles stay as one face; quads become two triangles.
-        fflags.extend([flags] * (poly["num_verts"] - 2))
-        if poly["num_verts"] == 3:
-            faces.append((v[0], v[1], v[2]))
+        for places in polygon_triangles(v):
+            faces.append(tuple(v[k] for k in places))
             fmat.append(slot)
-            fuv.append(puv[:3] if len(puv) >= 3 else [])
-            if _want_normals:
-                fnorm.extend(_loop_normal(v[k], poly_idx) for k in range(3))
-        elif poly["num_verts"] == 4:
-            faces.append((v[0], v[1], v[2]))
-            fmat.append(slot)
-            fuv.append([puv[0], puv[1], puv[2]] if len(puv) >= 4 else
+            fflags.append(flags)
+            fuv.append([puv[k] for k in places] if len(puv) >= len(v) else
                        (puv[:3] if len(puv) >= 3 else []))
             if _want_normals:
-                fnorm.extend(_loop_normal(v[k], poly_idx) for k in range(3))
-            faces.append((v[0], v[2], v[3]))
-            fmat.append(slot)
-            fuv.append([puv[0], puv[2], puv[3]] if len(puv) >= 4 else
-                       (puv[:3] if len(puv) >= 3 else []))
-            if _want_normals:
-                fnorm.extend(_loop_normal(v[k], poly_idx) for k in (0, 2, 3))
+                fnorm.extend(_loop_normal(v[k], poly_idx) for k in places)
 
     if not faces:
         return None

@@ -87,7 +87,7 @@ from .props import (
 )
 from .geometry import (
     DEFAULT_TEX_SIZE, extract_polygons, extract_vertices, is_identity_quat,
-    png_dimensions, quat_to_mat, uv_to_blender,
+    png_dimensions, polygon_triangles, quat_to_mat, uv_to_blender,
 )
 from .materials import resolve_texture
 from .shape_processor import _effective_bitmaps, process_shape
@@ -292,11 +292,15 @@ def _apply_textanim_uv_layers(obj, entries, mrgdt, shape, ctx) -> int:
              and all(0 <= x < nv for x in p["verts"])]
     if not valid:
         return 0
-    face_starts = []
+    # The face of a polygon's first triangle, and of a quad's second one; None
+    # where that triangle is empty and build_mesh made no face of it.
+    face_starts, second_faces = [], []
     _acc = 0
     for p in valid:
-        face_starts.append(_acc)
-        _acc += 1 if p["num_verts"] == 3 else 2
+        made = polygon_triangles(p["verts"])
+        face_starts.append(_acc if (0, 1, 2) in made else None)
+        _acc += len(made)
+        second_faces.append(_acc - 1 if (0, 2, 3) in made else None)
     if _acc != len(mesh.polygons):
         # Mesh was built with different skip rules; do not guess.
         return 0
@@ -343,7 +347,7 @@ def _apply_textanim_uv_layers(obj, entries, mrgdt, shape, ctx) -> int:
             return []
         first = by_poly.get(mg)
         if first is not None and conv.get(mg) == j and quad_flags[j]:
-            return [(face_starts[j] + 1, min(entry.num_verts, 3))]
+            return [(second_faces[j], min(entry.num_verts, 3))]
         return [(face_starts[j], min(entry.num_verts, 3))]
 
     base_layer = mesh.uv_layers.active or mesh.uv_layers[0]
@@ -386,7 +390,7 @@ def _apply_textanim_uv_layers(obj, entries, mrgdt, shape, ctx) -> int:
             for entry, seq, targets in members:
                 off = fi * 2 * entry.num_verts
                 for face_idx, n_uv in targets:
-                    if face_idx >= len(mesh.polygons):
+                    if face_idx is None or face_idx >= len(mesh.polygons):
                         continue
                     poly = mesh.polygons[face_idx]
                     for vi, loop_idx in enumerate(poly.loop_indices):
