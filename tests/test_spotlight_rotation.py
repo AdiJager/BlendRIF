@@ -33,42 +33,53 @@ class TestParseStdlightOrientation(unittest.TestCase):
         self.assertEqual(p.location, (100, 200, 300))
 
 
-class TestLightObjectRotation(unittest.TestCase):
-    def test_spot_rotation_applied(self):
-        import bpy
+# A turn that is another one when its rows are read as columns.
+ROT_MIXED = tuple(round(v * 65536) for v in (0.8, 0.6, 0.0,
+                                             -0.48, 0.64, 0.6,
+                                             0.36, -0.48, 0.8))
 
-        from avp_rif_importer.empties import (
-            _matrix_to_quat, create_lights_from_lightset,
-        )
+
+class TestLightObjectRotation(unittest.TestCase):
+    def test_spot_points_along_the_third_row(self):
+        """The third row of the file's matrix is the way the lamp shines.
+
+        The directions are written out here. Blender's Y is the file's Z, and
+        its Z is the file's -Y.
+        """
+        from mathutils import Vector
+
+        for orient, expected in ((ROT_Y_90, (-1.0, 0.0, 0.0)),
+                                 (ROT_MIXED, (0.36, 0.8, 0.48))):
+            with self.subTest(expected=expected):
+                obj = self._spot(orient)
+                self.assertEqual(obj.data.type, 'SPOT')
+                self.assertEqual(obj.rotation_mode, 'QUATERNION')
+                got = obj.rotation_quaternion @ Vector((0.0, 0.0, -1.0))
+                for a, b in zip(got, expected):
+                    self.assertAlmostEqual(a, b, places=4)
+
+    def test_spot_location(self):
         from avp_rif_importer.utils import apply_axis
 
-        # Creator takes the LIGHTSET payload (its STDLIGHT children).
-        lightset = make_chunk("STDLIGHT", _stdlight_payload())
-        col = bpy.data.collections.new("SpotTest")
-        try:
-            n = create_lights_from_lightset(lightset, "TestLvl", 0.5, col)
-            self.assertEqual(n, 1)
-            obj = next(iter(col.objects))
-            self.assertEqual(obj.data.type, 'SPOT')
-            self.assertEqual(obj.rotation_mode, 'QUATERNION')
-            # Direction check (component-order independent):
-            # object -Z must equal the correctly ordered quaternion
-            # applied to (0,0,-1).
-            from mathutils import Quaternion, Vector
+        ax, ay, az = apply_axis(100, 200, 300)
+        self.assertEqual(tuple(self._spot(ROT_Y_90).location),
+                         (ax * 0.5, ay * 0.5, az * 0.5))
 
-            _q = _matrix_to_quat(ROT_Y_90)
-            exp_q = Quaternion((_q[3], _q[0], _q[1], _q[2]))
-            exp_dir = exp_q @ Vector((0.0, 0.0, -1.0))
-            got_dir = obj.rotation_quaternion @ Vector((0.0, 0.0, -1.0))
-            for a, b in zip(got_dir, exp_dir):
-                self.assertAlmostEqual(a, b, places=5)
-            ax, ay, az = apply_axis(100, 200, 300)
-            self.assertEqual(tuple(obj.location), (ax * 0.5, ay * 0.5, az * 0.5))
-        finally:
-            for obj in list(bpy.data.objects):
-                if obj.name.startswith("TestLvl_light"):
-                    bpy.data.objects.remove(obj, do_unlink=True)
-            bpy.data.collections.remove(col)
+    def _spot(self, orient):
+        """Return the light object made from one spot lamp of a level."""
+        import bpy
+
+        from avp_rif_importer.empties import create_lights_from_lightset
+
+        # Creator takes the LIGHTSET payload (its STDLIGHT children).
+        lightset = make_chunk("STDLIGHT", _stdlight_payload(orient=orient))
+        col = bpy.data.collections.new("SpotTest")
+        self.addCleanup(bpy.data.collections.remove, col)
+        self.assertEqual(
+            create_lights_from_lightset(lightset, "TestLvl", 0.5, col), 1)
+        obj = next(iter(col.objects))
+        self.addCleanup(bpy.data.objects.remove, obj, do_unlink=True)
+        return obj
 
 
 if __name__ == "__main__":
