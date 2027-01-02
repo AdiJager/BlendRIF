@@ -513,7 +513,13 @@ def create_lights_from_lightset(lightset_data, base, scale, collection) -> int:
             light_data.spot_blend = 0.5
         lo = bpy.data.objects.new(f"{base}_light_{n:03d}", light_data)
         lo.location = (vx * scale, vy * scale, vz * scale)
-        _q = _matrix_to_quat(p.orientation)
+        # The file keeps a lamp's own axes in the rows of its matrix, as for
+        # the player start, and the lamp shines along the third one. A Blender
+        # light shines along its own -Z, so its Z is that row turned round.
+        m = p.orientation
+        _q = _matrix_to_quat((m[0], m[6], -m[3],
+                              m[1], m[7], -m[4],
+                              m[2], m[8], -m[5]))
         if _q is not None:
             lo.rotation_mode = 'QUATERNION'
             # _matrix_to_quat returns (x, y, z, w); Blender quaternions
